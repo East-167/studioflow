@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}StudioFlow — Run your classes &amp; payments in 2 minutes{% endblock %}
+
+{% block header_actions %}
+  <div class="row-wrap">
+    {% if studio %}
+      <a href="/teacher" class="btn btn-primary btn-sm">Open Studio</a>
+    {% else %}
+      <a href="/login" class="btn btn-outline btn-sm">Studio Login</a>
+      <a href="/signup" class="btn btn-primary btn-sm">Start Free Studio</a>
+    {% endif %}
+  </div>
+{% endblock %}
+
+{% block content %}
+  <section class="card landing-hero">
+    <h1>Run your classes &amp; payments in 2 minutes</h1>
+    <p class="muted" style="max-width: 520px; margin: 0 auto 20px;">
+      Track attendance by batch, count session cycles automatically, share private parent or member portals, and collect fees without spreadsheets.
+    </p>
+    <div class="row-wrap" style="justify-content: center; gap: 12px;">
+      <a href="/signup" class="btn btn-primary">Start Free Studio</a>
+      <a href="/login" class="btn btn-outline">Studio Login</a>
+    </div>
+  </section>
+
+  <section class="form-grid">
+    <div class="card">
+      <h3 style="margin-top: 0;">Fast Roll Call</h3>
+      <p class="muted">Tap Present or Absent per batch on your phone. Cycle progress updates instantly.</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top: 0;">Cycle-Based Fees</h3>
+      <p class="muted">Supports kids &amp; parents or adult members with optional UPI QR and claim/confirm tracking.</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top: 0;">Your Brand &amp; Logo</h3>
+      <p class="muted">Upload a logo to get instant palette suggestions or choose from curated studio themes.</p>
+    </div>
+  </section>
+{% endblock %}

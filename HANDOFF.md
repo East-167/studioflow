@@ -1,0 +1,39 @@
+# StudioFlow — Project Handoff
+
+## Overview
+**StudioFlow** is a multi-tenant FastAPI + Jinja2 web application for independent class studios (art classes, yoga/fitness, music/dance, tuition, sports) to manage batches, roll-call attendance, session-cycle billing, UPI QR payments, and parent/member portals.
+
+## Completed Milestones
+- **Stage 1**: Copied core helpers (`database.py`, `security.py`, `scheduling.py`, `billing.py`, `qr.py`, `styles.css`), linked GitHub repo `East-167/studioflow`, provisioned Neon DB.
+- **Stage 2**:
+  - Updated `app/database.py` to default to `studioflow.db` for local SQLite while supporting Neon/Render `postgres://` URLs via `psycopg`.
+  - Built multi-tenant ORM in `app/models.py` (`Studio` + `studio_id`-scoped `Location`, `Batch`, `Student`, `Enrollment`, `Attendance`, `Payment`, `ParentAccess`, `UpdatesContact`) with per-studio uniqueness constraints and cascade deletes.
+  - Added `get_labels(studio)` in `app/labels.py` for `kids_parents` vs `adult_members` terminology.
+  - Verified with `tests/test_models_and_isolation.py`.
+- **Stage 3**:
+  - Built `app/branding.py` with Pillow 192×192 logo resizing/compression, dominant non-neutral color extraction with WCAG contrast checks, 9 curated palettes, and initials badge fallback.
+  - Built `app/main.py` and Jinja2 templates (`landing.html`, `signup.html`, `login.html`, `teacher.html`, `admin_fees.html`, `admin_directory.html`, `admin_settings.html`, `portal.html`).
+  - Wired dynamic CSS variables (`--primary`, `--primary-dark`, `--primary-soft`, `--on-primary`) and `get_labels(studio)` into `base.html` and `styles.css`.
+  - Fixed `/signup` 3-step wizard HTML5 constraint validation (`novalidate` + per-step `validatePanel` and submit-time step jump) so hidden `required` fields in Step 1/2 never silently block submission on Step 3.
+  - Verified end-to-end with `tests/test_stage3_e2e.py`.
+- **Stage 4**:
+  - Added toggleable growth features on `Studio`: `show_public_page`, `enable_trials`, `enable_whatsapp_nudges`, `enable_addon_charges` (plus `default_pack_expiry_days`), wired into `/signup` and `/admin/settings`.
+  - Added `Enquiry` and `AddonCharge` models in `app/models.py` and per-batch/enrollment `billing_mode` + `pack_expiry_days`.
+  - Implemented `session_pack` (with optional `pack_expiry_days`), `monthly`, and `addon_charges` in `app/billing.py`.
+  - Built Public Link-in-Bio (`/s/<slug>` + `/s/<slug>/enquire`), Admin Enquiries & Trials pipeline (`/admin/enquiries` with 1-tap Convert to Student/Member), 1-tap WhatsApp nudges (`wa.me`), and Admin Add-on Charges (`/admin/fees`).
+  - Added idempotent startup migrations in `app/migrations.py` (`run_startup_migrations`) wired into `app/main.py` lifespan to safely `ALTER TABLE ... ADD COLUMN` for new Stage 3/4 columns on existing SQLite/PostgreSQL databases.
+  - Verified with `tests/test_stage4_features.py` and `tests/test_migrations.py`.
+- **Stage 5 (Deployment Prep)**:
+  - Added `api/index.py` and `vercel.json` (rewriting all routes to `/api/index.py`).
+  - Added `Procfile` and `Dockerfile` for portability to Render, Railway, or AWS.
+  - Verified `app/database.py` Neon `sslmode=require` URL normalization, `SECRET_KEY` env var loading in `app/main.py`, and `.gitignore` exclusion of `.env`, `.venv/`, and `*.db`.
+  - Verified full test suite (`14 passed`).
+
+## Running Locally
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+Run tests:
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
+```

@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Settings — {{ studio.studio_name }}{% endblock %}
+
+{% block header_actions %}
+  <form method="post" action="/logout" style="margin: 0;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+    <button type="submit" class="btn btn-outline btn-sm" style="color: #fff; border-color: rgba(255,255,255,0.35);">Logout</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+  {% include "_nav.html" %}
+
+  <div class="card">
+    <h2 style="margin-top: 0;">Studio Settings</h2>
+    <form method="post" action="/admin/settings" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <input type="hidden" name="accent_color" id="settings_accent_color" value="{{ studio.accent_color }}" />
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="studio_name">Studio Name</label>
+          <input id="studio_name" name="studio_name" value="{{ studio.studio_name }}" required />
+        </div>
+        <div class="form-group">
+          <label for="business_category">Business Category</label>
+          <input id="business_category" name="business_category" value="{{ studio.business_category }}" />
+        </div>
+        <div class="form-group">
+          <label for="tagline">Tagline</label>
+          <input id="tagline" name="tagline" value="{{ studio.tagline }}" />
+        </div>
+        <div class="form-group">
+          <label for="audience_mode">Audience Mode</label>
+          <select id="audience_mode" name="audience_mode">
+            <option value="kids_parents" {% if studio.audience_mode == 'kids_parents' %}selected{% endif %}>Kids &amp; Parents (Student / Parent)</option>
+            <option value="adult_members" {% if studio.audience_mode == 'adult_members' %}selected{% endif %}>Adult Members (Member / Client)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="currency_symbol">Currency Symbol</label>
+          <input id="currency_symbol" name="currency_symbol" value="{{ studio.currency_symbol }}" />
+        </div>
+        <div class="form-group">
+          <label for="default_billing_mode">Default Billing Mode</label>
+          <select id="default_billing_mode" name="default_billing_mode">
+            <option value="session_cycle" {% if studio.default_billing_mode == 'session_cycle' %}selected{% endif %}>Session Cycle</option>
+            <option value="session_pack" {% if studio.default_billing_mode == 'session_pack' %}selected{% endif %}>Session Pack (with expiry)</option>
+            <option value="monthly" {% if studio.default_billing_mode == 'monthly' %}selected{% endif %}>Monthly</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="default_sessions_per_cycle">Default Sessions Per Cycle / Pack</label>
+          <input id="default_sessions_per_cycle" name="default_sessions_per_cycle" type="number" min="1" value="{{ studio.default_sessions_per_cycle }}" />
+        </div>
+        <div class="form-group">
+          <label for="default_cycle_fee">Default Cycle / Pack / Monthly Fee</label>
+          <input id="default_cycle_fee" name="default_cycle_fee" type="number" min="0" value="{{ studio.default_cycle_fee }}" />
+        </div>
+        <div class="form-group">
+          <label for="default_pack_expiry_days">Pack Expiry Days (optional, Session Pack)</label>
+          <input id="default_pack_expiry_days" name="default_pack_expiry_days" type="number" min="1" value="{{ studio.default_pack_expiry_days or '' }}" placeholder="Optional (no expiry)" />
+        </div>
+        <div class="form-group">
+          <label for="upi_id">UPI ID (optional)</label>
+          <input id="upi_id" name="upi_id" value="{{ studio.upi_id or '' }}" />
+        </div>
+        <div class="form-group">
+          <label for="upi_payee_name">UPI Payee Name</label>
+          <input id="upi_payee_name" name="upi_payee_name" value="{{ studio.upi_payee_name or '' }}" />
+        </div>
+        <div class="form-group">
+          <label for="payment_note">Payment Note</label>
+          <input id="payment_note" name="payment_note" value="{{ studio.payment_note }}" />
+        </div>
+      </div>
+
+      <div class="subcard">
+        <strong>Logo &amp; Brand Palette</strong>
+        <div class="form-group" style="margin-top: 10px;">
+          <label for="settings_logo">Upload New Logo (PNG/JPG/WebP, resized to 192×192)</label>
+          <input id="settings_logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" />
+          {% if studio.logo_data_url %}
+            <label style="display: inline-flex; align-items: center; gap: 6px; margin-top: 8px;">
+              <input type="checkbox" name="remove_logo" /> Remove current logo (use initials badge)
+            </label>
+          {% endif %}
+        </div>
+
+        {% if suggested_palettes %}
+          <div class="form-group">
+            <label>Suggested From Your Logo</label>
+            <div class="palette-grid">
+              {% for p in suggested_palettes %}
+                <button
+                  type="button"
+                  class="palette-swatch {% if studio.accent_color | lower == p.primary | lower %}selected{% endif %}"
+                  onclick="pickSettingsPalette('{{ p.primary }}', this)"
+                >
+                  <span class="palette-dot" style="background: {{ p.primary }};"></span>
+                  <span>{{ p.name }}</span>
+                </button>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="form-group">
+          <label>Curated Palette Gallery</label>
+          <div class="palette-grid">
+            {% for p in curated_palettes %}
+              <button
+                type="button"
+                class="palette-swatch {% if studio.accent_color | lower == p.primary | lower %}selected{% endif %}"
+                onclick="pickSettingsPalette('{{ p.primary }}', this)"
+              >
+                <span class="palette-dot" style="background: {{ p.primary }};"></span>
+                <span>{{ p.name }}</span>
+              </button>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <div class="subcard">
+        <strong>Feature Toggles</strong>
+        <div class="toggle-row">
+          <span>Public Link-in-Bio Page (<a href="/s/{{ studio.slug }}" target="_blank">/s/{{ studio.slug }}</a>)</span>
+          <input type="checkbox" name="show_public_page" {% if studio.show_public_page %}checked{% endif %} />
+        </div>
+        <div class="toggle-row">
+          <span>Multi-Location Venues</span>
+          <input type="checkbox" name="enable_multi_location" {% if studio.enable_multi_location %}checked{% endif %} />
+        </div>
+        <div class="toggle-row">
+          <span>Enquiries &amp; Lead Capture</span>
+          <input type="checkbox" name="enable_enquiries" {% if studio.enable_enquiries %}checked{% endif %} />
+        </div>
+        <div class="toggle-row">
+          <span>Trial Class Tracking (inside Enquiries)</span>
+          <input type="checkbox" name="enable_trials" {% if studio.enable_trials %}checked{% endif %} />
+        </div>
+        <div class="toggle-row">
+          <span>{{ labels.portal_title }} Links</span>
+          <input type="checkbox" name="enable_portal" {% if studio.enable_portal %}checked{% endif %} />
+        </div>
+        <div class="toggle-row">
+          <span>UPI QR Payments</span>
+          <input type="checkbox" name="enable_upi_qr" {% if studio.enable_upi_qr %}checked{% endif %} />
+        </div>
+        <div class="toggle-row">
+          <span>Updates / Broadcast List</span>
+          <input type="checkbox" name="enable_updates_list" {% if studio.enable_updates_list %}checked{% endif %} />
+        </div>
+        <div class="toggle-row">
+          <span>1-Tap WhatsApp Nudges (wa.me)</span>
+          <input type="checkbox" name="enable_whatsapp_nudges" {% if studio.enable_whatsapp_nudges %}checked{% endif %} />
+        </div>
+        <div class="toggle-row">
+          <span>Add-on Charges (Kits, Costumes, Drop-ins)</span>
+          <input type="checkbox" name="enable_addon_charges" {% if studio.enable_addon_charges %}checked{% endif %} />
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="margin-top: 14px;">Save Settings</button>
+    </form>
+  </div>
+
+  <script>
+    function pickSettingsPalette(hex, btnEl) {
+      document.getElementById("settings_accent_color").value = hex;
+      document.querySelectorAll(".palette-swatch").forEach((el) => el.classList.remove("selected"));
+      if (btnEl) btnEl.classList.add("selected");
+    }
+  </script>
+{% endblock %}

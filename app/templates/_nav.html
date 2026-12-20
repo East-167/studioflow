@@ -1,0 +1,9 @@
+<nav class="seg-tabs" style="margin-bottom: 14px;">
+  <a href="/teacher" class="seg-tab {% if active_nav == 'teacher' %}active{% endif %}">Teacher Roll Call</a>
+  <a href="/admin/fees" class="seg-tab {% if active_nav == 'fees' %}active{% endif %}">Fees</a>
+  <a href="/admin/directory" class="seg-tab {% if active_nav == 'directory' %}active{% endif %}">Directory</a>
+  {% if studio and studio.enable_enquiries %}
+    <a href="/admin/enquiries" class="seg-tab {% if active_nav == 'enquiries' %}active{% endif %}">Enquiries</a>
+  {% endif %}
+  <a href="/admin/settings" class="seg-tab {% if active_nav == 'settings' %}active{% endif %}">Settings</a>
+</nav>

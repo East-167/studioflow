@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Teacher Roll Call — {{ studio.studio_name }}{% endblock %}
+
+{% block header_actions %}
+  <form method="post" action="/logout" style="margin: 0;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+    <button type="submit" class="btn btn-outline btn-sm" style="color: #fff; border-color: rgba(255,255,255,0.35);">Logout</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+  {% include "_nav.html" %}
+
+  <div class="card">
+    <div class="row-between">
+      <h2 style="margin: 0;">Roll Call</h2>
+      <form method="get" action="/teacher" class="row-wrap" style="gap: 8px;">
+        {% if selected_batch %}
+          <input type="hidden" name="batch_id" value="{{ selected_batch.id }}" />
+        {% endif %}
+        <input type="date" name="session_date" value="{{ active_date }}" onchange="this.form.submit()" />
+      </form>
+    </div>
+
+    {% if batches %}
+      <div class="pills" style="margin-top: 12px;">
+        {% for b in batches %}
+          <a
+            href="/teacher?batch_id={{ b.id }}&session_date={{ active_date }}"
+            class="pill {% if selected_batch and selected_batch.id == b.id %}active{% endif %}"
+          >
+            {{ b.name }}
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted" style="margin-top: 12px;">
+        No batches yet. Add one in <a href="/admin/directory">Directory</a>.
+      </p>
+    {% endif %}
+  </div>
+
+  {% if selected_batch %}
+    <div class="card">
+      <div class="row-between" style="margin-bottom: 10px;">
+        <div>
+          <strong>{{ selected_batch.name }}</strong>
+          <div class="muted">{{ format_batch_schedule(selected_batch.days_of_week, selected_batch.start_time, selected_batch.end_time) }}</div>
+        </div>
+        {% if selected_batch.location and studio.enable_multi_location %}
+          <span class="badge badge-neutral">{{ selected_batch.location.name }}</span>
+        {% endif %}
+      </div>
+
+      {% if roster %}
+        <div class="list-divide">
+          {% for row in roster %}
+            <div class="row-between" style="gap: 10px;">
+              <div>
+                <strong>{{ row.student.name }}</strong>
+                <div class="muted">{{ labels.parent }}: {{ row.student.parent_name or row.student.parent_phone }}</div>
+                <div class="dot-row" style="margin-top: 6px;">
+                  {% for i in range(row.billing.sessions_per_cycle) %}
+                    <span class="session-dot {% if i < row.billing.display_cycle_sessions %}filled{% endif %} {% if row.billing.has_pending_fee %}due{% endif %}"></span>
+                  {% endfor %}
+                  <span class="muted" style="font-size: 0.8rem;">
+                    {% if row.billing.billing_mode == 'session_pack' %}
+                      Pack: {{ row.billing.pack_sessions_remaining }} sessions left
+                      {% if row.billing.pack_days_remaining is not none %}
+                        ({{ row.billing.pack_days_remaining }}d left)
+                      {% endif %}
+                    {% elif row.billing.billing_mode == 'monthly' %}
+                      Monthly
+                    {% else %}
+                      {{ row.billing.display_cycle_sessions }}/{{ row.billing.sessions_per_cycle }}
+                    {% endif %}
+                    {% if row.billing.has_pending_fee %}
+                      · {{ studio.currency_symbol }}{{ row.billing.total_due_with_addons }} due
+                    {% endif %}
+                  </span>
+                </div>
+              </div>
+
+              <div class="row-wrap" style="gap: 6px;">
+                <form method="post" action="/teacher/attendance" style="margin: 0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="enrollment_id" value="{{ row.enrollment.id }}" />
+                  <input type="hidden" name="session_date" value="{{ active_date }}" />
+                  <input type="hidden" name="attendance_status" value="present" />
+                  <button type="submit" class="btn btn-sm btn-present {% if row.today_status == 'present' %}active{% endif %}">Present</button>
+                </form>
+                <form method="post" action="/teacher/attendance" style="margin: 0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="enrollment_id" value="{{ row.enrollment.id }}" />
+                  <input type="hidden" name="session_date" value="{{ active_date }}" />
+                  <input type="hidden" name="attendance_status" value="absent" />
+                  <button type="submit" class="btn btn-sm btn-absent {% if row.today_status == 'absent' %}active{% endif %}">Absent</button>
+                </form>
+                {% if studio.enable_portal and row.whatsapp_url %}
+                  <a href="{{ row.whatsapp_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline">WhatsApp</a>
+                {% endif %}
+                {% for nudge in row.nudges %}
+                  <a href="{{ nudge.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline">{{ nudge.label }}</a>
+                {% endfor %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">No active {{ labels.students | lower }} in this batch yet.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if studio.enable_updates_list %}
+    <div class="card">
+      <h3 style="margin-top: 0;">Updates &amp; Invites List</h3>
+      {% if updates_contacts %}
+        <div class="list-divide">
+          {% for c in updates_contacts %}
+            <div class="row-between">
+              <div>
+                <strong>{{ c.name or c.phone }}</strong>
+                <div class="muted">{{ c.phone }} · {{ c.source }}</div>
+              </div>
+              <a href="https://wa.me/91{{ c.phone }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline">Message</a>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">No contacts on the updates list yet.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Admin Fees — {{ studio.studio_name }}{% endblock %}
+
+{% block header_actions %}
+  <form method="post" action="/logout" style="margin: 0;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+    <button type="submit" class="btn btn-outline btn-sm" style="color: #fff; border-color: rgba(255,255,255,0.35);">Logout</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+  {% include "_nav.html" %}
+
+  <div class="stat-grid" style="margin-bottom: 14px;">
+    <div class="stat-box">
+      <div class="stat-value">{{ studio.currency_symbol }}{{ total_pending }}</div>
+      <div class="stat-label">Pending Fees</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value">{{ claimed_payments | length }}</div>
+      <div class="stat-label">Claimed to Verify</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value">{{ studio.currency_symbol }}{{ confirmed_total }}</div>
+      <div class="stat-label">Confirmed Collected</div>
+    </div>
+  </div>
+
+  {% if claimed_payments %}
+    <div class="card">
+      <h3 style="margin-top: 0;">Claimed Payments</h3>
+      <div class="list-divide">
+        {% for p in claimed_payments %}
+          <div class="row-between">
+            <div>
+              <strong>{{ p.enrollment.student.name }}</strong> · {{ p.enrollment.batch.name }}
+              <div class="muted">{{ studio.currency_symbol }}{{ p.amount }} ({{ p.sessions_covered }} sessions) · {{ p.reference_note }}</div>
+            </div>
+            <div class="row-wrap" style="gap: 6px;">
+              <form method="post" action="/admin/payments/{{ p.id }}/confirm" style="margin: 0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                <button type="submit" class="btn btn-sm btn-teal">Confirm</button>
+              </form>
+              <form method="post" action="/admin/payments/{{ p.id }}/reject" style="margin: 0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                <button type="submit" class="btn btn-sm btn-danger-outline">Reject</button>
+              </form>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="card">
+    <h3 style="margin-top: 0;">{{ labels.students }} Fee Ledger</h3>
+    {% if fee_rows %}
+      <div class="list-divide">
+        {% for row in fee_rows %}
+          <div class="row-between" style="align-items: flex-start;">
+            <div>
+              <strong>{{ row.enrollment.student.name }}</strong>
+              <span class="badge badge-neutral">{{ row.enrollment.batch.name }}</span>
+              <div class="muted" style="margin-top: 4px;">
+                Attended: {{ row.billing.total_attended }} · Mode: {{ row.billing.billing_mode.replace('_', ' ').title() }} ·
+                {% if row.billing.billing_mode == 'session_pack' %}
+                  {{ row.billing.pack_sessions_remaining }} left{% if row.billing.pack_days_remaining is not none %} ({{ row.billing.pack_days_remaining }}d){% endif %} ·
+                {% endif %}
+                {% if row.billing.has_pending_fee %}
+                  <strong style="color: var(--danger);">Due: {{ studio.currency_symbol }}{{ row.billing.total_due_with_addons }}</strong>
+                {% else %}
+                  <span style="color: var(--teal);">Up to date</span>
+                {% endif %}
+              </div>
+              {% if row.nudges %}
+                <div class="row-wrap" style="gap: 6px; margin-top: 6px;">
+                  {% for nudge in row.nudges %}
+                    <a href="{{ nudge.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline">{{ nudge.label }}</a>
+                  {% endfor %}
+                </div>
+              {% endif %}
+              {% if studio.enable_addon_charges %}
+                {% if row.billing.addon_charges %}
+                  <div class="subcard" style="margin-top: 8px;">
+                    <strong>Add-on Charges</strong>
+                    {% for addon in row.billing.addon_charges %}
+                      <div class="row-between" style="margin-top: 6px;">
+                        <span>{{ addon.title }} ({{ studio.currency_symbol }}{{ addon.amount }})</span>
+                        <form method="post" action="/admin/addons/{{ addon.id }}/paid" style="margin: 0;">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                          <button type="submit" class="btn btn-sm btn-teal">Mark Paid</button>
+                        </form>
+                      </div>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+                <form method="post" action="/admin/addons/add" class="row-wrap" style="gap: 6px; margin-top: 8px;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="enrollment_id" value="{{ row.enrollment.id }}" />
+                  <input name="title" placeholder="Add-on (e.g. Art Kit)" required style="width: 140px;" />
+                  <input name="amount" type="number" min="1" placeholder="Amt" required style="width: 80px;" />
+                  <button type="submit" class="btn btn-sm btn-outline">+ Add Charge</button>
+                </form>
+              {% endif %}
+              {% if row.qr_uri %}
+                <div class="qr-box" style="margin-top: 8px; max-width: 210px;">
+                  <img src="{{ row.qr_uri }}" alt="UPI QR" />
+                  <small class="muted">Scan to pay {{ studio.currency_symbol }}{{ row.billing.total_due_with_addons }}</small>
+                </div>
+              {% endif %}
+            </div>
+
+            <form method="post" action="/admin/payments/record" class="row-wrap" style="gap: 6px; margin: 0;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <input type="hidden" name="enrollment_id" value="{{ row.enrollment.id }}" />
+              <input type="number" name="amount" value="{{ row.billing.pending_amount if row.billing.pending_amount > 0 else row.billing.cycle_fee }}" style="width: 90px;" />
+              <input type="number" name="sessions_covered" value="{{ row.billing.sessions_for_pending_cycles if row.billing.sessions_for_pending_cycles > 0 else row.billing.sessions_per_cycle }}" style="width: 70px;" />
+              <button type="submit" class="btn btn-sm btn-primary">Record Paid</button>
+            </form>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">No active enrollments yet.</p>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Enquiries — {{ studio.studio_name }}{% endblock %}
+
+{% block header_actions %}
+  <form method="post" action="/logout" style="margin: 0;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+    <button type="submit" class="btn btn-outline btn-sm" style="color: #fff; border-color: rgba(255,255,255,0.35);">Logout</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+  {% include "_nav.html" %}
+
+  <div class="card">
+    <div class="row-between">
+      <h2 style="margin: 0;">Enquiries{% if studio.enable_trials %} &amp; Trials{% endif %}</h2>
+      {% if studio.show_public_page %}
+        <a href="/s/{{ studio.slug }}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Public Page (/s/{{ studio.slug }})</a>
+      {% endif %}
+    </div>
+
+    {% if enquiry_rows %}
+      <div class="list-divide" style="margin-top: 12px;">
+        {% for row in enquiry_rows %}
+          <div class="row-between" style="align-items: flex-start; gap: 10px;">
+            <div>
+              <strong>{{ row.enquiry.name }}</strong>
+              <span class="badge badge-neutral">{{ row.enquiry.status.replace('_', ' ').title() }}</span>
+              <div class="muted">
+                {{ row.enquiry.phone }}
+                {% if row.enquiry.batch %} · {{ row.enquiry.batch.name }}{% endif %}
+              </div>
+              {% if row.enquiry.notes %}
+                <div class="muted">{{ row.enquiry.notes }}</div>
+              {% endif %}
+            </div>
+
+            <div class="row-wrap" style="gap: 6px;">
+              {% if row.trial_wa_url %}
+                <a href="{{ row.trial_wa_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline">Trial Follow-up</a>
+              {% endif %}
+
+              <form method="post" action="/admin/enquiries/{{ row.enquiry.id }}/status" class="row-wrap" style="gap: 4px; margin: 0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                <select name="new_status" onchange="this.form.submit()">
+                  {% for st in allowed_statuses %}
+                    <option value="{{ st }}" {% if row.enquiry.status == st %}selected{% endif %}>{{ st.replace('_', ' ').title() }}</option>
+                  {% endfor %}
+                </select>
+              </form>
+
+              {% if batches and row.enquiry.status != 'enrolled' %}
+                <form method="post" action="/admin/enquiries/{{ row.enquiry.id }}/convert" class="row-wrap" style="gap: 4px; margin: 0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <select name="batch_id">
+                    {% for b in batches %}
+                      <option value="{{ b.id }}" {% if row.enquiry.batch_id == b.id %}selected{% endif %}>{{ b.name }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="btn btn-sm btn-teal">Convert to {{ labels.student }}</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted" style="margin-top: 12px;">No enquiries yet.</p>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -1,0 +1,284 @@
+{% extends "base.html" %}
+{% block title %}Start Free Studio — StudioFlow{% endblock %}
+
+{% block header_actions %}
+  <a href="/login" class="btn btn-outline btn-sm">Studio Login</a>
+{% endblock %}
+
+{% block content %}
+  <div class="card" style="max-width: 680px; margin: 0 auto;">
+    <h2 style="margin-top: 0;">Set up your studio</h2>
+    {% if error %}
+      <div class="flash flash-error">{{ error }}</div>
+    {% endif %}
+
+    <div class="wizard-steps" id="wizard-steps">
+      <div class="wizard-step active" data-step="1">1. Studio &amp; Login</div>
+      <div class="wizard-step" data-step="2">2. Fees &amp; UPI</div>
+      <div class="wizard-step" data-step="3">3. Brand &amp; Features</div>
+    </div>
+
+    <form method="post" action="/signup" enctype="multipart/form-data" id="signup-form" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <input type="hidden" name="logo_data_url_input" id="logo_data_url_input" value="" />
+      <input type="hidden" name="accent_color" id="accent_color_input" value="{{ curated_palettes[0].primary }}" />
+
+      <!-- Step 1 -->
+      <div class="wizard-panel" data-panel="1">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="studio_name">Studio Name *</label>
+            <input id="studio_name" name="studio_name" required placeholder="Your Studio Name" />
+          </div>
+          <div class="form-group">
+            <label for="business_category">Category</label>
+            <select id="business_category" name="business_category">
+              <option value="art_classes">Art &amp; Craft Classes</option>
+              <option value="music_dance">Music &amp; Dance</option>
+              <option value="yoga_fitness">Yoga &amp; Fitness</option>
+              <option value="tuition">Tuition &amp; Coaching</option>
+              <option value="sports">Sports Academy</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="audience_mode">Audience Mode</label>
+            <select id="audience_mode" name="audience_mode">
+              <option value="kids_parents">Kids &amp; Parents (Student / Parent)</option>
+              <option value="adult_members">Adult Members (Member / Client)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="tagline">Tagline (optional)</label>
+            <input id="tagline" name="tagline" placeholder="e.g. Weekend Art &amp; Sketching" />
+          </div>
+          <div class="form-group">
+            <label for="owner_phone">Owner Mobile (10 digits) *</label>
+            <input id="owner_phone" name="owner_phone" required placeholder="9876543210" />
+          </div>
+          <div class="form-group">
+            <label for="pin">4–6 Digit Login PIN *</label>
+            <input id="pin" name="pin" type="password" inputmode="numeric" minlength="4" maxlength="6" required placeholder="1234" />
+          </div>
+        </div>
+        <div class="row-between" style="margin-top: 16px;">
+          <a href="/" class="btn btn-outline">Cancel</a>
+          <button type="button" class="btn btn-primary" onclick="goStep(2)">Next: Fees &amp; UPI →</button>
+        </div>
+      </div>
+
+      <!-- Step 2 -->
+      <div class="wizard-panel hidden" data-panel="2">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="currency_symbol">Currency Symbol</label>
+            <input id="currency_symbol" name="currency_symbol" value="₹" maxlength="10" />
+          </div>
+          <div class="form-group">
+            <label for="default_billing_mode">Billing Mode</label>
+            <select id="default_billing_mode" name="default_billing_mode">
+              <option value="session_cycle">Session Cycle (N sessions = fee)</option>
+              <option value="session_pack">Session Pack (N sessions + expiry)</option>
+              <option value="monthly">Monthly (fixed monthly fee)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="default_sessions_per_cycle">Sessions Per Cycle / Pack</label>
+            <input id="default_sessions_per_cycle" name="default_sessions_per_cycle" type="number" min="1" value="8" />
+          </div>
+          <div class="form-group">
+            <label for="default_cycle_fee">Default Cycle / Pack / Monthly Fee</label>
+            <input id="default_cycle_fee" name="default_cycle_fee" type="number" min="0" value="2000" />
+          </div>
+          <div class="form-group">
+            <label for="default_pack_expiry_days">Pack Expiry Days (optional, for Session Pack)</label>
+            <input id="default_pack_expiry_days" name="default_pack_expiry_days" type="number" min="1" placeholder="Optional (no expiry)" />
+          </div>
+          <div class="form-group">
+            <label for="upi_id">UPI ID (optional)</label>
+            <input id="upi_id" name="upi_id" placeholder="yourname@okaxis" />
+          </div>
+          <div class="form-group">
+            <label for="upi_payee_name">UPI Payee Name (optional)</label>
+            <input id="upi_payee_name" name="upi_payee_name" placeholder="Defaults to Studio Name" />
+          </div>
+          <div class="form-group">
+            <label for="payment_note">Payment Note</label>
+            <input id="payment_note" name="payment_note" value="Class Fees" />
+          </div>
+        </div>
+        <div class="row-between" style="margin-top: 16px;">
+          <button type="button" class="btn btn-outline" onclick="goStep(1)">← Back</button>
+          <button type="button" class="btn btn-primary" onclick="goStep(3)">Next: Brand &amp; Features →</button>
+        </div>
+      </div>
+
+      <!-- Step 3 -->
+      <div class="wizard-panel hidden" data-panel="3">
+        <div class="form-group">
+          <label for="logo_file">Studio Logo (optional PNG, JPG, or WebP)</label>
+          <input id="logo_file" name="logo" type="file" accept="image/png,image/jpeg,image/webp" />
+          <div id="logo-preview-wrap" class="row-wrap hidden" style="margin-top: 10px;">
+            <img id="logo-preview" src="" alt="Logo preview" class="brand-mark" style="width: 56px; height: 56px;" />
+            <span class="muted" id="logo-status">Resized to 192×192</span>
+          </div>
+        </div>
+
+        <div id="suggested-section" class="form-group hidden">
+          <label>Suggested From Your Logo</label>
+          <div class="palette-grid" id="suggested-palettes"></div>
+        </div>
+
+        <div class="form-group">
+          <label>Curated Palette Gallery</label>
+          <div class="palette-grid" id="curated-palettes">
+            {% for p in curated_palettes %}
+              <button
+                type="button"
+                class="palette-swatch {% if loop.first %}selected{% endif %}"
+                data-color="{{ p.primary }}"
+                onclick="selectPalette('{{ p.primary }}', this)"
+              >
+                <span class="palette-dot" style="background: {{ p.primary }};"></span>
+                <span>{{ p.name }}</span>
+              </button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="subcard">
+          <strong>Feature Toggles</strong>
+          <div class="toggle-row">
+            <span>Public Link-in-Bio Page (/s/slug)</span>
+            <input type="checkbox" name="show_public_page" checked />
+          </div>
+          <div class="toggle-row">
+            <span>Multi-Location Venues</span>
+            <input type="checkbox" name="enable_multi_location" checked />
+          </div>
+          <div class="toggle-row">
+            <span>Enquiries &amp; Lead Capture</span>
+            <input type="checkbox" name="enable_enquiries" checked />
+          </div>
+          <div class="toggle-row">
+            <span>Trial Class Tracking (inside Enquiries)</span>
+            <input type="checkbox" name="enable_trials" checked />
+          </div>
+          <div class="toggle-row">
+            <span>Parent / Member Portal Links</span>
+            <input type="checkbox" name="enable_portal" checked />
+          </div>
+          <div class="toggle-row">
+            <span>UPI QR Payments (when UPI ID is set)</span>
+            <input type="checkbox" name="enable_upi_qr" checked />
+          </div>
+          <div class="toggle-row">
+            <span>Updates / Broadcast Contact List</span>
+            <input type="checkbox" name="enable_updates_list" checked />
+          </div>
+          <div class="toggle-row">
+            <span>1-Tap WhatsApp Nudges (wa.me)</span>
+            <input type="checkbox" name="enable_whatsapp_nudges" checked />
+          </div>
+          <div class="toggle-row">
+            <span>Add-on Charges (Kits, Costumes, Drop-ins)</span>
+            <input type="checkbox" name="enable_addon_charges" checked />
+          </div>
+        </div>
+
+        <div class="row-between" style="margin-top: 16px;">
+          <button type="button" class="btn btn-outline" onclick="goStep(2)">← Back</button>
+          <button type="submit" class="btn btn-primary">Create Studio &amp; Launch</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    let currentStep = 1;
+
+    function validatePanel(stepNum) {
+      const panel = document.querySelector(`.wizard-panel[data-panel="${stepNum}"]`);
+      if (!panel) return true;
+      const fields = panel.querySelectorAll("input, select, textarea");
+      for (const el of fields) {
+        if (!el.checkValidity()) {
+          el.reportValidity();
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function goStep(stepNum) {
+      if (stepNum > currentStep && !validatePanel(currentStep)) {
+        return;
+      }
+      currentStep = stepNum;
+      document.querySelectorAll(".wizard-panel").forEach((el) => {
+        el.classList.toggle("hidden", el.dataset.panel !== String(stepNum));
+      });
+      document.querySelectorAll(".wizard-step").forEach((el) => {
+        el.classList.toggle("active", el.dataset.step === String(stepNum));
+      });
+    }
+
+    document.getElementById("signup-form").addEventListener("submit", (e) => {
+      for (const stepNum of [1, 2, 3]) {
+        const panel = document.querySelector(`.wizard-panel[data-panel="${stepNum}"]`);
+        const fields = panel.querySelectorAll("input, select, textarea");
+        for (const el of fields) {
+          if (!el.checkValidity()) {
+            e.preventDefault();
+            currentStep = stepNum;
+            document.querySelectorAll(".wizard-panel").forEach((p) => {
+              p.classList.toggle("hidden", p.dataset.panel !== String(stepNum));
+            });
+            document.querySelectorAll(".wizard-step").forEach((s) => {
+              s.classList.toggle("active", s.dataset.step === String(stepNum));
+            });
+            el.reportValidity();
+            return;
+          }
+        }
+      }
+    });
+
+    function selectPalette(hex, btnEl) {
+      document.getElementById("accent_color_input").value = hex;
+      document.querySelectorAll(".palette-swatch").forEach((el) => el.classList.remove("selected"));
+      if (btnEl) btnEl.classList.add("selected");
+    }
+
+    document.getElementById("logo_file").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append("logo", file);
+      const res = await fetch("/api/brand/suggest-palettes", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Could not process logo.");
+        return;
+      }
+      document.getElementById("logo_data_url_input").value = data.logo_data_url;
+      document.getElementById("logo-preview").src = data.logo_data_url;
+      document.getElementById("logo-preview-wrap").classList.remove("hidden");
+
+      const container = document.getElementById("suggested-palettes");
+      container.innerHTML = "";
+      if (data.suggestions && data.suggestions.length > 0) {
+        data.suggestions.forEach((p, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "palette-swatch" + (idx === 0 ? " selected" : "");
+          btn.innerHTML = `<span class="palette-dot" style="background:${p.primary}"></span><span>${p.name}</span>`;
+          btn.onclick = () => selectPalette(p.primary, btn);
+          container.appendChild(btn);
+          if (idx === 0) selectPalette(p.primary, btn);
+        });
+        document.getElementById("suggested-section").classList.remove("hidden");
+      }
+    });
+  </script>
+{% endblock %}

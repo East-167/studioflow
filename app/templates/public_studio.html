@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ studio.studio_name }}{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h2 style="margin-top: 0;">{{ studio.studio_name }}</h2>
+    {% if studio.tagline %}
+      <p class="muted" style="margin-top: 0;">{{ studio.tagline }}</p>
+    {% endif %}
+    {% if submitted %}
+      <div class="flash flash-success">
+        Thanks! Your enquiry has been sent to {{ studio.studio_name }}.
+      </div>
+    {% endif %}
+
+    <h3>Active Batches &amp; Timings</h3>
+    {% if batches %}
+      <div class="list-divide">
+        {% for b in batches %}
+          <div class="row-between">
+            <div>
+              <strong>{{ b.name }}</strong>
+              <div class="muted">{{ format_batch_schedule(b.days_of_week, b.start_time, b.end_time) }}</div>
+            </div>
+            {% if b.location and studio.enable_multi_location %}
+              <span class="badge badge-neutral">{{ b.location.name }}</span>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">Batch schedule coming soon.</p>
+    {% endif %}
+  </div>
+
+  {% if studio.enable_enquiries %}
+    <div class="card">
+      <h3 style="margin-top: 0;">
+        {% if studio.enable_trials %}Book a Trial / Enquire{% else %}Enquire{% endif %}
+      </h3>
+      <form method="post" action="/s/{{ studio.slug }}/enquire">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="enq_name">Your Name</label>
+            <input id="enq_name" name="name" required />
+          </div>
+          <div class="form-group">
+            <label for="enq_phone">Mobile Number (10 digits)</label>
+            <input id="enq_phone" name="phone" required placeholder="9876543210" />
+          </div>
+          {% if batches %}
+            <div class="form-group">
+              <label for="enq_batch">Preferred Batch (optional)</label>
+              <select id="enq_batch" name="batch_id">
+                <option value="">Any batch</option>
+                {% for b in batches %}
+                  <option value="{{ b.id }}">{{ b.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          {% endif %}
+          <div class="form-group">
+            <label for="enq_notes">Notes (optional)</label>
+            <input id="enq_notes" name="notes" placeholder="Age, experience, or preferred days" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">
+          {% if studio.enable_trials %}Request Trial / Enquire{% else %}Send Enquiry{% endif %}
+        </button>
+      </form>
+    </div>
+  {% endif %}
+{% endblock %}

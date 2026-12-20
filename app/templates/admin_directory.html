@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Directory — {{ studio.studio_name }}{% endblock %}
+
+{% block header_actions %}
+  <form method="post" action="/logout" style="margin: 0;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+    <button type="submit" class="btn btn-outline btn-sm" style="color: #fff; border-color: rgba(255,255,255,0.35);">Logout</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+  {% include "_nav.html" %}
+
+  <div class="form-grid">
+    {% if studio.enable_multi_location %}
+      <div class="card">
+        <h3 style="margin-top: 0;">Add Location</h3>
+        <form method="post" action="/admin/locations">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <div class="form-group">
+            <label for="loc_name">Location Name</label>
+            <input id="loc_name" name="name" required placeholder="e.g. Main Studio" />
+          </div>
+          <div class="form-group">
+            <label for="loc_address">Address (optional)</label>
+            <input id="loc_address" name="address" placeholder="12 Park Road" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Add Location</button>
+        </form>
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <h3 style="margin-top: 0;">Add Batch</h3>
+      <form method="post" action="/admin/batches">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <div class="form-group">
+          <label for="batch_name">Batch Name</label>
+          <input id="batch_name" name="name" required placeholder="Evening Sketching" />
+        </div>
+        {% if studio.enable_multi_location and locations %}
+          <div class="form-group">
+            <label for="location_id">Location</label>
+            <select id="location_id" name="location_id">
+              <option value="">General</option>
+              {% for loc in locations %}
+                <option value="{{ loc.id }}">{{ loc.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        {% endif %}
+        <div class="form-group">
+          <label for="days_of_week">Days (comma-separated)</label>
+          <input id="days_of_week" name="days_of_week" required placeholder="Mon,Wed" />
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="start_time">Start</label>
+            <input id="start_time" name="start_time" type="time" required value="17:00" />
+          </div>
+          <div class="form-group">
+            <label for="end_time">End</label>
+            <input id="end_time" name="end_time" type="time" required value="18:00" />
+          </div>
+          <div class="form-group">
+            <label for="batch_billing_mode">Billing Mode (optional)</label>
+            <select id="batch_billing_mode" name="billing_mode">
+              <option value="">Use Studio Default</option>
+              <option value="session_cycle">Session Cycle</option>
+              <option value="session_pack">Session Pack</option>
+              <option value="monthly">Monthly</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="pack_expiry_days">Pack Expiry Days (optional)</label>
+            <input id="pack_expiry_days" name="pack_expiry_days" type="number" min="1" placeholder="90" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Add Batch</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top: 0;">Add {{ labels.student }}</h3>
+      {% if batches %}
+        <form method="post" action="/admin/students">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <div class="form-group">
+            <label for="student_name">{{ labels.student }} Name</label>
+            <input id="student_name" name="name" required />
+          </div>
+          <div class="form-group">
+            <label for="parent_name">{{ labels.parent }} Name</label>
+            <input id="parent_name" name="parent_name" />
+          </div>
+          <div class="form-group">
+            <label for="parent_phone">{{ labels.parent }} Mobile</label>
+            <input id="parent_phone" name="parent_phone" required placeholder="9876543210" />
+          </div>
+          <div class="form-group">
+            <label for="batch_id">Batch</label>
+            <select id="batch_id" name="batch_id" required>
+              {% for b in batches %}
+                <option value="{{ b.id }}">{{ b.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">{{ labels.enroll_verb }} {{ labels.student }}</button>
+        </form>
+      {% else %}
+        <p class="muted">Create a batch first before adding {{ labels.students | lower }}.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top: 0;">{{ labels.students }} &amp; Cycle Progress</h3>
+    {% if directory_rows %}
+      <div class="list-divide">
+        {% for row in directory_rows %}
+          <div class="row-between">
+            <div>
+              <strong>{{ row.enrollment.student.name }}</strong>
+              <span class="badge badge-neutral">{{ row.enrollment.batch.name }}</span>
+              <div class="muted">{{ labels.parent }}: {{ row.enrollment.student.parent_name }} ({{ row.enrollment.student.parent_phone }})</div>
+              <div class="dot-row" style="margin-top: 6px;">
+                {% for i in range(row.billing.sessions_per_cycle) %}
+                  <span class="session-dot {% if i < row.billing.display_cycle_sessions %}filled{% endif %} {% if row.billing.has_pending_fee %}due{% endif %}"></span>
+                {% endfor %}
+              </div>
+            </div>
+            {% if studio.enable_portal and row.magic_token %}
+              <a href="/p/{{ row.magic_token }}" class="btn btn-sm btn-outline">Open {{ labels.portal_title }}</a>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">No {{ labels.students | lower }} enrolled yet.</p>
+    {% endif %}
+  </div>
+{% endblock %}

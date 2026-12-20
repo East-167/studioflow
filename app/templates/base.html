@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}{{ studio.studio_name if studio else "StudioFlow" }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  {% if palette %}
+  <style>
+    :root {
+      --primary: {{ palette.primary }};
+      --primary-dark: {{ palette.dark }};
+      --primary-soft: {{ palette.soft }};
+      --on-primary: {{ palette.on_primary }};
+      --accent-gold: {{ palette.primary }};
+    }
+  </style>
+  {% endif %}
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      {% if studio %}
+        {% if studio.logo_data_url %}
+          <img src="{{ studio.logo_data_url }}" alt="{{ studio.studio_name }}" class="brand-mark" />
+        {% else %}
+          <span class="brand-initials" aria-hidden="true">{{ studio_initials(studio.studio_name) }}</span>
+        {% endif %}
+        <div>
+          <div class="brand-title">{{ studio.studio_name }}</div>
+          {% if studio.tagline %}
+            <div class="brand-sub">{{ studio.tagline }}</div>
+          {% endif %}
+        </div>
+      {% else %}
+        <span class="brand-initials" aria-hidden="true">SF</span>
+        <div>
+          <div class="brand-title">StudioFlow</div>
+          <div class="brand-sub">Classes, Attendance &amp; Fees</div>
+        </div>
+      {% endif %}
+    </div>
+
+    {% block header_actions %}{% endblock %}
+  </header>
+
+  <main class="container">
+    {% if flash %}
+      <div class="flash flash-{{ flash.kind }}">{{ flash.message }}</div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
