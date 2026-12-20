@@ -24,7 +24,7 @@
   - Added idempotent startup migrations in `app/migrations.py` (`run_startup_migrations`) wired into `app/main.py` lifespan to safely `ALTER TABLE ... ADD COLUMN` for new Stage 3/4 columns on existing SQLite/PostgreSQL databases.
   - Verified with `tests/test_stage4_features.py` and `tests/test_migrations.py`.
 - **Stage 5 (Deployment Prep)**:
-  - Added `api/index.py` and `vercel.json` (rewriting all routes to `/api/index.py`).
+  - Added `api/index.py` and `vercel.json` (`builds` + `routes` forwarding `/(.*)` to `api/index.py`).
   - Added `Procfile` and `Dockerfile` for portability to Render, Railway, or AWS.
   - Verified `app/database.py` Neon `sslmode=require` URL normalization, `SECRET_KEY` env var loading in `app/main.py`, and `.gitignore` exclusion of `.env`, `.venv/`, and `*.db`.
   - Verified full test suite (`14 passed`).
