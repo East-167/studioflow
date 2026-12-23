@@ -2,6 +2,13 @@
 {% block title %}{{ labels.portal_title }} — {{ studio.studio_name }}{% endblock %}
 
 {% block content %}
+  {% if is_owner_preview %}
+    <div class="card-soft row-between" style="margin-bottom: 14px;">
+      <span class="muted"><strong>Preview Mode</strong> · Viewing as {{ labels.parent }}</span>
+      <a href="/teacher" class="btn btn-outline btn-sm">← Back to Teacher</a>
+    </div>
+  {% endif %}
+
   <div class="card">
     <h2 style="margin-top: 0;">{{ labels.portal_title }}</h2>
     <p class="muted" style="margin-bottom: 0;">
@@ -29,24 +36,46 @@
           </div>
         </div>
 
+        <!-- Attendance Cycle -->
         <div class="dot-row" style="margin: 12px 0;">
-          {% for i in range(card.billing.sessions_per_cycle) %}
-            <span class="session-dot {% if i < card.billing.display_cycle_sessions %}filled{% endif %} {% if card.billing.has_pending_fee %}due{% endif %}"></span>
-          {% endfor %}
-          <span class="muted" style="font-size: 0.85rem;">
-            {% if card.billing.billing_mode == 'session_pack' %}
-              {{ card.billing.pack_sessions_remaining }} sessions remaining
-              {% if card.billing.pack_days_remaining is not none %}
-                · {{ card.billing.pack_days_remaining }} days left
-              {% endif %}
-            {% elif card.billing.billing_mode == 'monthly' %}
-              Monthly plan · Total attended: {{ card.billing.total_attended }}
+          {% if card.billing.billing_mode == 'monthly' %}
+            {% if card.billing.has_pending_fee %}
+              <span class="badge badge-danger">Monthly: Current Period Due</span>
             {% else %}
-              {{ card.billing.display_cycle_sessions }}/{{ card.billing.sessions_per_cycle }} sessions
-              (Total attended: {{ card.billing.total_attended }})
+              <span class="badge badge-teal">Monthly: Paid</span>
             {% endif %}
-          </span>
+            <span class="muted" style="font-size: 0.85rem;">
+              {{ card.billing.total_attended }} attended
+            </span>
+          {% else %}
+            {% for i in range(card.billing.sessions_per_cycle) %}
+              <span class="session-dot {% if i < card.billing.display_cycle_sessions %}filled{% endif %} {% if card.billing.has_pending_fee %}due{% endif %}"></span>
+            {% endfor %}
+            <span class="muted" style="font-size: 0.85rem;">
+              {% if card.billing.billing_mode == 'session_pack' %}
+                {{ card.billing.pack_sessions_remaining }} sessions remaining
+                {% if card.billing.pack_days_remaining is not none %}
+                  · {{ card.billing.pack_days_remaining }} days left
+                {% endif %}
+              {% else %}
+                {{ card.billing.display_cycle_sessions }}/{{ card.billing.sessions_per_cycle }} sessions
+                (Total attended: {{ card.billing.total_attended }})
+              {% endif %}
+            </span>
+          {% endif %}
         </div>
+
+        <!-- Days Attended -->
+        {% if card.attended_dates %}
+          <div style="margin-bottom: 12px;">
+            <div class="muted" style="font-size: 12px; font-weight: 600;">Days Attended</div>
+            <div class="date-chips">
+              {% for d in card.attended_dates %}
+                <span class="date-chip">{{ d.strftime('%b %d') }}</span>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
 
         {% if studio.enable_addon_charges and card.billing.addon_charges %}
           <div class="subcard" style="margin-bottom: 12px;">
@@ -62,17 +91,54 @@
 
         {% if card.billing.has_pending_fee %}
           {% if card.qr_uri %}
-            <div class="qr-box" style="margin-bottom: 12px;">
-              <img src="{{ card.qr_uri }}" alt="UPI QR Code" />
-              <a href="{{ card.upi_uri }}" class="btn btn-primary btn-sm">Pay {{ studio.currency_symbol }}{{ card.billing.total_due_with_addons }} via UPI</a>
+            <button
+              type="button"
+              class="btn btn-primary"
+              onclick="openPayModal('pay-modal-{{ card.enrollment.id }}')"
+            >
+              Pay {{ studio.currency_symbol }}{{ card.billing.total_due_with_addons }}
+            </button>
+
+            <div class="modal-backdrop hidden" id="pay-modal-{{ card.enrollment.id }}" onclick="if (event.target === this) closePayModal(this.id)">
+              <div class="modal-card">
+                <div class="row-between" style="margin-bottom: 12px;">
+                  <div class="row-wrap" style="gap: 8px;">
+                    {% if studio.logo_data_url %}
+                      <img src="{{ studio.logo_data_url }}" alt="{{ studio.studio_name }}" class="modal-logo" />
+                    {% else %}
+                      <span class="brand-initials" aria-hidden="true">{{ studio_initials(studio.studio_name) }}</span>
+                    {% endif %}
+                    <div>
+                      <strong>{{ studio.studio_name }}</strong>
+                      <div class="muted">{{ card.enrollment.student.name }} · {{ studio.currency_symbol }}{{ card.billing.total_due_with_addons }}</div>
+                    </div>
+                  </div>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="closePayModal('pay-modal-{{ card.enrollment.id }}')">✕</button>
+                </div>
+
+                <div class="qr-box" style="margin-bottom: 12px;">
+                  <img src="{{ card.qr_uri }}" alt="UPI QR Code" />
+                  <a href="{{ card.upi_uri }}" class="btn btn-primary btn-block btn-sm">Pay via UPI</a>
+                </div>
+
+                <form method="post" action="/p/{{ token }}/claim">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="enrollment_id" value="{{ card.enrollment.id }}" />
+                  <div class="form-group">
+                    <input name="reference_note" placeholder="Optional UTR / reference note" />
+                  </div>
+                  <button type="submit" class="btn btn-teal btn-block">I've Paid</button>
+                </form>
+              </div>
             </div>
+          {% else %}
+            <form method="post" action="/p/{{ token }}/claim" class="row-wrap" style="gap: 8px;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <input type="hidden" name="enrollment_id" value="{{ card.enrollment.id }}" />
+              <input name="reference_note" placeholder="Optional UTR / reference note" style="flex: 1; min-width: 180px;" />
+              <button type="submit" class="btn btn-teal btn-sm">I've Paid</button>
+            </form>
           {% endif %}
-          <form method="post" action="/p/{{ token }}/claim" class="row-wrap" style="gap: 8px;">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-            <input type="hidden" name="enrollment_id" value="{{ card.enrollment.id }}" />
-            <input name="reference_note" placeholder="Optional UTR / reference note" style="flex: 1; min-width: 180px;" />
-            <button type="submit" class="btn btn-teal btn-sm">I've Paid</button>
-          </form>
         {% endif %}
       </div>
     {% endfor %}
@@ -81,4 +147,15 @@
       <p class="muted">No active enrollments found for this {{ labels.portal_title | lower }}.</p>
     </div>
   {% endif %}
+
+  <script>
+    function openPayModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove("hidden");
+    }
+    function closePayModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add("hidden");
+    }
+  </script>
 {% endblock %}

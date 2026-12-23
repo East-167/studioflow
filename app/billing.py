@@ -198,12 +198,15 @@ def calculate_enrollment_billing(
         confirmed_months = sum(
             1 for p in payments if p.status == "confirmed"
         )
-        months_due = max(0, months_elapsed - confirmed_months)
+        if billable_total == 0 and not getattr(enrollment, "bill_upfront", False):
+            months_due = 0
+        else:
+            months_due = max(0, months_elapsed - confirmed_months)
         unpaid_sessions = months_due
         cycles_due = months_due
         pending_amount = months_due * cycle_fee
         sessions_for_pending_cycles = months_due
-        display_cycle_sessions = min(sessions_per_cycle, billable_total % sessions_per_cycle or (sessions_per_cycle if billable_total > 0 else 0))
+        display_cycle_sessions = 0
         extra_next_cycle_sessions = 0
         progress_percent = 100 if months_due > 0 else 0
 

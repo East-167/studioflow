@@ -102,12 +102,6 @@
                   <button type="submit" class="btn btn-sm btn-outline">+ Add Charge</button>
                 </form>
               {% endif %}
-              {% if row.qr_uri %}
-                <div class="qr-box" style="margin-top: 8px; max-width: 210px;">
-                  <img src="{{ row.qr_uri }}" alt="UPI QR" />
-                  <small class="muted">Scan to pay {{ studio.currency_symbol }}{{ row.billing.total_due_with_addons }}</small>
-                </div>
-              {% endif %}
             </div>
 
             <form method="post" action="/admin/payments/record" class="row-wrap" style="gap: 6px; margin: 0;">

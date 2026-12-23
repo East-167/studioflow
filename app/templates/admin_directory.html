@@ -105,6 +105,13 @@
               {% endfor %}
             </select>
           </div>
+          <div class="toggle-row" style="border-bottom: none; padding-top: 2px;">
+            <span>First month already paid</span>
+            <label class="switch">
+              <input type="checkbox" name="first_month_paid" />
+              <span class="slider"></span>
+            </label>
+          </div>
           <button type="submit" class="btn btn-primary btn-sm">{{ labels.enroll_verb }} {{ labels.student }}</button>
         </form>
       {% else %}
@@ -124,9 +131,18 @@
               <span class="badge badge-neutral">{{ row.enrollment.batch.name }}</span>
               <div class="muted">{{ labels.parent }}: {{ row.enrollment.student.parent_name }} ({{ row.enrollment.student.parent_phone }})</div>
               <div class="dot-row" style="margin-top: 6px;">
-                {% for i in range(row.billing.sessions_per_cycle) %}
-                  <span class="session-dot {% if i < row.billing.display_cycle_sessions %}filled{% endif %} {% if row.billing.has_pending_fee %}due{% endif %}"></span>
-                {% endfor %}
+                {% if row.billing.billing_mode == 'monthly' %}
+                  {% if row.billing.has_pending_fee %}
+                    <span class="badge badge-danger">Monthly: Current Period Due</span>
+                  {% else %}
+                    <span class="badge badge-teal">Monthly: Paid</span>
+                  {% endif %}
+                  <span class="muted" style="font-size: 0.8rem;">{{ row.billing.total_attended }} attended</span>
+                {% else %}
+                  {% for i in range(row.billing.sessions_per_cycle) %}
+                    <span class="session-dot {% if i < row.billing.display_cycle_sessions %}filled{% endif %} {% if row.billing.has_pending_fee %}due{% endif %}"></span>
+                  {% endfor %}
+                {% endif %}
               </div>
             </div>
             {% if studio.enable_portal and row.magic_token %}

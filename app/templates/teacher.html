@@ -60,24 +60,36 @@
                 <strong>{{ row.student.name }}</strong>
                 <div class="muted">{{ labels.parent }}: {{ row.student.parent_name or row.student.parent_phone }}</div>
                 <div class="dot-row" style="margin-top: 6px;">
-                  {% for i in range(row.billing.sessions_per_cycle) %}
-                    <span class="session-dot {% if i < row.billing.display_cycle_sessions %}filled{% endif %} {% if row.billing.has_pending_fee %}due{% endif %}"></span>
-                  {% endfor %}
-                  <span class="muted" style="font-size: 0.8rem;">
-                    {% if row.billing.billing_mode == 'session_pack' %}
-                      Pack: {{ row.billing.pack_sessions_remaining }} sessions left
-                      {% if row.billing.pack_days_remaining is not none %}
-                        ({{ row.billing.pack_days_remaining }}d left)
-                      {% endif %}
-                    {% elif row.billing.billing_mode == 'monthly' %}
-                      Monthly
-                    {% else %}
-                      {{ row.billing.display_cycle_sessions }}/{{ row.billing.sessions_per_cycle }}
-                    {% endif %}
+                  {% if row.billing.billing_mode == 'monthly' %}
                     {% if row.billing.has_pending_fee %}
-                      · {{ studio.currency_symbol }}{{ row.billing.total_due_with_addons }} due
+                      <span class="badge badge-danger">Monthly: Current Period Due</span>
+                    {% else %}
+                      <span class="badge badge-teal">Monthly: Paid</span>
                     {% endif %}
-                  </span>
+                    <span class="muted" style="font-size: 0.8rem;">
+                      {{ row.billing.total_attended }} attended
+                      {% if row.billing.has_pending_fee %}
+                        · {{ studio.currency_symbol }}{{ row.billing.total_due_with_addons }} due
+                      {% endif %}
+                    </span>
+                  {% else %}
+                    {% for i in range(row.billing.sessions_per_cycle) %}
+                      <span class="session-dot {% if i < row.billing.display_cycle_sessions %}filled{% endif %} {% if row.billing.has_pending_fee %}due{% endif %}"></span>
+                    {% endfor %}
+                    <span class="muted" style="font-size: 0.8rem;">
+                      {% if row.billing.billing_mode == 'session_pack' %}
+                        Pack: {{ row.billing.pack_sessions_remaining }} sessions left
+                        {% if row.billing.pack_days_remaining is not none %}
+                          ({{ row.billing.pack_days_remaining }}d left)
+                        {% endif %}
+                      {% else %}
+                        {{ row.billing.display_cycle_sessions }}/{{ row.billing.sessions_per_cycle }}
+                      {% endif %}
+                      {% if row.billing.has_pending_fee %}
+                        · {{ studio.currency_symbol }}{{ row.billing.total_due_with_addons }} due
+                      {% endif %}
+                    </span>
+                  {% endif %}
                 </div>
               </div>
 

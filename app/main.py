@@ -15,7 +15,13 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
-from app.billing import VALID_BILLING_MODES, calculate_enrollment_billing, validate_phone
+from app.billing import (
+    VALID_BILLING_MODES,
+    calculate_enrollment_billing,
+    get_effective_billing_mode,
+    get_effective_plan,
+    validate_phone,
+)
 from app.branding import (
     CURATED_PALETTES,
     extract_logo_palettes,
@@ -694,21 +700,10 @@ def admin_fees(
         _, billing = _compute_enrollment_billing(db, studio, enrollment)
         total_pending += billing.total_due_with_addons
 
-        qr_uri = ""
-        if studio.enable_upi_qr and studio.upi_id and billing.total_due_with_addons > 0:
-            upi_link = build_upi_uri(
-                studio.upi_id,
-                studio.upi_payee_name or studio.studio_name,
-                billing.total_due_with_addons,
-                f"{studio.payment_note} - {enrollment.student.name}",
-            )
-            qr_uri = generate_upi_qr_data_uri(upi_link)
-
         fee_rows.append(
             {
                 "enrollment": enrollment,
                 "billing": billing,
-                "qr_uri": qr_uri,
                 "nudges": _build_student_nudges(studio, enrollment, billing),
             }
         )
@@ -1014,6 +1009,7 @@ def admin_add_student(
     parent_name: str = Form(""),
     parent_phone: str = Form(...),
     batch_id: int = Form(...),
+    first_month_paid: str | None = Form(None),
     studio: Studio = Depends(get_current_studio),
     db: Session = Depends(get_db),
 ):
@@ -1035,14 +1031,31 @@ def admin_add_student(
         db.add(student)
         db.flush()
 
-        db.add(
-            Enrollment(
-                studio_id=studio.id,
-                student_id=student.id,
-                batch_id=batch.id,
-                joined_on=date.today(),
-            )
+        enrollment = Enrollment(
+            studio_id=studio.id,
+            student_id=student.id,
+            batch_id=batch.id,
+            joined_on=date.today(),
         )
+        db.add(enrollment)
+        db.flush()
+
+        if _parse_checkbox(first_month_paid):
+            spc, fee = get_effective_plan(enrollment, batch, studio)
+            mode, _ = get_effective_billing_mode(enrollment, batch, studio)
+            db.add(
+                Payment(
+                    studio_id=studio.id,
+                    enrollment_id=enrollment.id,
+                    student_id=student.id,
+                    amount=fee,
+                    sessions_covered=1 if mode == "monthly" else spc,
+                    status="confirmed",
+                    payment_method="cash",
+                    reference_note="First month paid on enrollment",
+                    confirmed_at=datetime.now(timezone.utc),
+                )
+            )
 
         existing_pa = db.scalars(
             select(ParentAccess).where(
@@ -1235,7 +1248,11 @@ def customer_portal(
 
     cards = []
     for enrollment in enrollments:
-        _, billing = _compute_enrollment_billing(db, studio, enrollment)
+        att_rows, billing = _compute_enrollment_billing(db, studio, enrollment)
+        attended_dates = sorted(
+            [a.session_date for a in att_rows if a.status in {"present", "history_present"}],
+            reverse=True,
+        )
 
         upi_uri = ""
         qr_uri = ""
@@ -1252,10 +1269,14 @@ def customer_portal(
             {
                 "enrollment": enrollment,
                 "billing": billing,
+                "attended_dates": attended_dates,
                 "upi_uri": upi_uri,
                 "qr_uri": qr_uri,
             }
         )
+
+    session_data = _get_session_data(request)
+    is_owner_preview = bool(session_data and session_data.get("studio_id") == studio.id)
 
     return _render(
         request,
@@ -1265,6 +1286,7 @@ def customer_portal(
             "access": access,
             "cards": cards,
             "token": token,
+            "is_owner_preview": is_owner_preview,
         },
     )
 

@@ -198,12 +198,19 @@ def test_landing_signup_login_and_full_studio_workflow(client_and_session):
         )
         assert att_res.status_code == 303
 
-    # 6. Customer Portal (/p/<token>) shows $100 due + UPI QR + Member Portal label
+    # 6. Customer Portal (/p/<token>) shows $100 due, Days Attended chips, Pay button, hidden QR modal, and Back to Teacher bar when logged in as owner
     portal_res = client.get(f"/p/{magic_token}")
     assert portal_res.status_code == 200
+    assert "← Back to Teacher" in portal_res.text
     assert "Member Portal" in portal_res.text
     assert "$100" in portal_res.text
-    assert "data:image/png;base64," in portal_res.text  # UPI QR & Logo
+    assert "Days Attended" in portal_res.text
+    assert "Dec 20" in portal_res.text
+    assert "Pay $100" in portal_res.text
+    assert "modal-backdrop hidden" in portal_res.text
+    assert "Pay via UPI" in portal_res.text
+    assert "I&#39;ve Paid" in portal_res.text or "I've Paid" in portal_res.text
+    assert "data:image/png;base64," in portal_res.text  # UPI QR inside modal & Logo
     portal_csrf = _extract_csrf(portal_res.text)
 
     claim_res = client.post(
@@ -218,10 +225,12 @@ def test_landing_signup_login_and_full_studio_workflow(client_and_session):
     assert claim_res.status_code == 200
     assert "Claimed: $100" in claim_res.text
 
-    # 7. Admin Fees: confirm claimed payment
+    # 7. Admin Fees: confirm claimed payment (and verify no UPI QR rendered on Owner Fees Ledger)
     fees_page = client.get("/admin/fees")
     assert fees_page.status_code == 200
     assert "UTR123456" in fees_page.text
+    assert "UPI QR" not in fees_page.text
+    assert "qr-box" not in fees_page.text
     fees_csrf = _extract_csrf(fees_page.text)
 
     with TestingSession() as db:
@@ -267,8 +276,11 @@ def test_landing_signup_login_and_full_studio_workflow(client_and_session):
     assert "Updated Tagline" in save_res.text
     assert "brand-initials" in save_res.text  # Fallback initials badge
 
-    # 9. Logout & Login verification
+    # 9. Logout & Login verification (and Back to Teacher bar hidden when logged out)
     client.post("/logout", data={"csrf_token": settings_csrf})
+    anon_portal = client.get(f"/p/{magic_token}")
+    assert anon_portal.status_code == 200
+    assert "← Back to Teacher" not in anon_portal.text
     login_page = client.get("/login")
     login_csrf = _extract_csrf(login_page.text)
 

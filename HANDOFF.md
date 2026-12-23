@@ -30,7 +30,9 @@
 - **UI & UX Overhaul**:
   - Modernized `app/static/styles.css` (`#F8FAFC` canvas, `#FFFFFF` cards, `#E2E8F0` borders, uniform 44px form inputs, single-row scrollable `.seg-tabs` pill nav, and `.switch` pill toggles).
   - Removed technical jargon across all templates, streamlined `/signup` (dynamic billing mode fields, 3 key toggles, silent `₹` + `<Studio Name> Fees` defaults), and added `app/static/brand_picker.js` for instant client-side `<canvas>` logo color extraction and live CSS theme preview.
-  - Verified full test suite (`14 passed`).
+  - Cleaned up QR placement: removed UPI QR from Owner Fees Ledger (`/admin/fees`) and updated `/p/<token>` Portal to show Attendance Cycle dots, Days Attended date chips, an on-demand `Pay` button opening a QR modal (`Pay via UPI` + `I've Paid`), and a `← Back to Teacher` preview bar when viewed by a logged-in studio owner.
+  - Fixed Monthly billing display & join-date timing: replaced 8 cycle dots with `Monthly: Current Period Due` / `Monthly: Paid` status pills + attended count, deferred monthly due until first attended class, and added a `First month already paid` toggle on Add Student/Member.
+  - Verified full test suite (`15 passed`).
 
 ## Running Locally
 ```powershell

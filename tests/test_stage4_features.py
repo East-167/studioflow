@@ -174,8 +174,20 @@ def test_session_pack_and_monthly_billing_modes(client_and_session):
         assert expired_summary.pack_sessions_remaining == 0
         assert expired_summary.pending_amount == 4000
 
-        # Monthly mode: 2 months elapsed, 1 confirmed payment -> 1 month due
+        # Monthly mode: 0 attended -> not due yet before first class
         enrollment.billing_mode = "monthly"
+        monthly_zero = calculate_enrollment_billing(
+            enrollment,
+            present_count=0,
+            payments=[],
+            settings=studio,
+            as_of_date=date(2027, 1, 15),
+        )
+        assert monthly_zero.billing_mode == "monthly"
+        assert monthly_zero.cycles_due == 0
+        assert monthly_zero.pending_amount == 0
+
+        # Monthly mode: attended >= 1, 2 months elapsed, 1 confirmed payment -> 1 month due
         monthly_pay = Payment(
             studio_id=studio.id,
             enrollment_id=enrollment.id,
@@ -194,6 +206,96 @@ def test_session_pack_and_monthly_billing_modes(client_and_session):
         assert monthly_summary.billing_mode == "monthly"
         assert monthly_summary.cycles_due == 1
         assert monthly_summary.pending_amount == 4000
+
+
+def test_monthly_ui_no_red_dots_and_first_month_paid_toggle(client_and_session):
+    client, TestingSession = client_and_session
+    _signup_studio(
+        client,
+        name="Monthly Studio",
+        default_billing_mode="monthly",
+        default_cycle_fee="1500",
+    )
+
+    dir_csrf = _extract_csrf(client.get("/admin/directory").text)
+    client.post(
+        "/admin/batches",
+        data={
+            "csrf_token": dir_csrf,
+            "name": "Monthly Yoga",
+            "days_of_week": "Mon,Wed",
+            "start_time": "07:00",
+            "end_time": "08:00",
+        },
+    )
+    with TestingSession() as db:
+        batch_id = db.scalars(select(Batch)).first().id
+
+    # Add Student 1 (not pre-paid) and Student 2 (first_month_paid=on)
+    client.post(
+        "/admin/students",
+        data={
+            "csrf_token": dir_csrf,
+            "name": "Sana",
+            "parent_phone": "9844455566",
+            "batch_id": str(batch_id),
+        },
+    )
+    client.post(
+        "/admin/students",
+        data={
+            "csrf_token": dir_csrf,
+            "name": "Arjun",
+            "parent_phone": "9844455577",
+            "batch_id": str(batch_id),
+            "first_month_paid": "on",
+        },
+    )
+
+    # Before first class: neither shows red cycle dots, both show Monthly: Paid
+    teacher_res = client.get("/teacher")
+    assert "session-dot" not in teacher_res.text
+    assert "Monthly: Paid" in teacher_res.text
+    assert "0 attended" in teacher_res.text
+
+    dir_res = client.get("/admin/directory")
+    assert "session-dot" not in dir_res.text
+    assert "Monthly: Paid" in dir_res.text
+
+    with TestingSession() as db:
+        sana_enroll = db.scalars(
+            select(Enrollment).join(Student).where(Student.name == "Sana")
+        ).first()
+        arjun_enroll = db.scalars(
+            select(Enrollment).join(Student).where(Student.name == "Arjun")
+        ).first()
+        sana_token = db.scalars(
+            select(ParentAccess).where(ParentAccess.parent_phone == "9844455566")
+        ).first().magic_token
+        sana_id, arjun_id = sana_enroll.id, arjun_enroll.id
+
+    # Mark 1 present class for both: Sana becomes Monthly: Current Period Due, Arjun stays Monthly: Paid
+    t_csrf = _extract_csrf(teacher_res.text)
+    for eid in (sana_id, arjun_id):
+        client.post(
+            "/teacher/attendance",
+            data={
+                "csrf_token": t_csrf,
+                "enrollment_id": str(eid),
+                "session_date": "2026-12-23",
+                "attendance_status": "present",
+            },
+        )
+
+    teacher_after = client.get("/teacher")
+    assert "Monthly: Current Period Due" in teacher_after.text
+    assert "Monthly: Paid" in teacher_after.text
+    assert "session-dot" not in teacher_after.text
+
+    portal_sana = client.get(f"/p/{sana_token}")
+    assert "session-dot" not in portal_sana.text
+    assert "Monthly: Current Period Due" in portal_sana.text
+    assert "1 attended" in portal_sana.text
 
 
 def test_public_page_enquiries_trials_and_one_tap_conversion(client_and_session):
