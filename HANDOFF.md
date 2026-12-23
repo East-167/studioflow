@@ -27,6 +27,9 @@
   - Added `api/index.py` and `vercel.json` (`builds` + `routes` forwarding `/(.*)` to `api/index.py`).
   - Added `Procfile` and `Dockerfile` for portability to Render, Railway, or AWS.
   - Verified `app/database.py` Neon `sslmode=require` URL normalization, `SECRET_KEY` env var loading in `app/main.py`, and `.gitignore` exclusion of `.env`, `.venv/`, and `*.db`.
+- **UI & UX Overhaul**:
+  - Modernized `app/static/styles.css` (`#F8FAFC` canvas, `#FFFFFF` cards, `#E2E8F0` borders, uniform 44px form inputs, single-row scrollable `.seg-tabs` pill nav, and `.switch` pill toggles).
+  - Removed technical jargon across all templates, streamlined `/signup` (dynamic billing mode fields, 3 key toggles, silent `₹` + `<Studio Name> Fees` defaults), and added `app/static/brand_picker.js` for instant client-side `<canvas>` logo color extraction and live CSS theme preview.
   - Verified full test suite (`14 passed`).
 
 ## Running Locally

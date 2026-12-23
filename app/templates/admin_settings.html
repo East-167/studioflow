@@ -4,7 +4,7 @@
 {% block header_actions %}
   <form method="post" action="/logout" style="margin: 0;">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-    <button type="submit" class="btn btn-outline btn-sm" style="color: #fff; border-color: rgba(255,255,255,0.35);">Logout</button>
+    <button type="submit" class="btn btn-outline btn-sm" style="color: #fff; background: transparent; border-color: rgba(255,255,255,0.35);">Logout</button>
   </form>
 {% endblock %}
 
@@ -23,8 +23,15 @@
           <input id="studio_name" name="studio_name" value="{{ studio.studio_name }}" required />
         </div>
         <div class="form-group">
-          <label for="business_category">Business Category</label>
-          <input id="business_category" name="business_category" value="{{ studio.business_category }}" />
+          <label for="business_category">Category</label>
+          <select id="business_category" name="business_category">
+            <option value="art_classes" {% if studio.business_category == 'art_classes' %}selected{% endif %}>Art &amp; Craft Classes</option>
+            <option value="music_dance" {% if studio.business_category == 'music_dance' %}selected{% endif %}>Music &amp; Dance</option>
+            <option value="yoga_fitness" {% if studio.business_category == 'yoga_fitness' %}selected{% endif %}>Yoga &amp; Fitness</option>
+            <option value="tuition" {% if studio.business_category == 'tuition' %}selected{% endif %}>Tuition &amp; Coaching</option>
+            <option value="sports" {% if studio.business_category == 'sports' %}selected{% endif %}>Sports Academy</option>
+            <option value="other" {% if studio.business_category == 'other' %}selected{% endif %}>Other</option>
+          </select>
         </div>
         <div class="form-group">
           <label for="tagline">Tagline</label>
@@ -38,14 +45,18 @@
           </select>
         </div>
         <div class="form-group">
-          <label for="currency_symbol">Currency Symbol</label>
-          <input id="currency_symbol" name="currency_symbol" value="{{ studio.currency_symbol }}" />
+          <label for="currency_symbol">Currency</label>
+          <select id="currency_symbol" name="currency_symbol">
+            {% for sym, label in [('₹', '₹ (INR)'), ('$', '$ (USD)'), ('£', '£ (GBP)'), ('€', '€ (EUR)'), ('AED', 'AED'), ('SGD', 'SGD')] %}
+              <option value="{{ sym }}" {% if studio.currency_symbol == sym %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
         </div>
         <div class="form-group">
           <label for="default_billing_mode">Default Billing Mode</label>
           <select id="default_billing_mode" name="default_billing_mode">
             <option value="session_cycle" {% if studio.default_billing_mode == 'session_cycle' %}selected{% endif %}>Session Cycle</option>
-            <option value="session_pack" {% if studio.default_billing_mode == 'session_pack' %}selected{% endif %}>Session Pack (with expiry)</option>
+            <option value="session_pack" {% if studio.default_billing_mode == 'session_pack' %}selected{% endif %}>Session Pack</option>
             <option value="monthly" {% if studio.default_billing_mode == 'monthly' %}selected{% endif %}>Monthly</option>
           </select>
         </div>
@@ -54,23 +65,23 @@
           <input id="default_sessions_per_cycle" name="default_sessions_per_cycle" type="number" min="1" value="{{ studio.default_sessions_per_cycle }}" />
         </div>
         <div class="form-group">
-          <label for="default_cycle_fee">Default Cycle / Pack / Monthly Fee</label>
+          <label for="default_cycle_fee">Default Fee</label>
           <input id="default_cycle_fee" name="default_cycle_fee" type="number" min="0" value="{{ studio.default_cycle_fee }}" />
         </div>
         <div class="form-group">
-          <label for="default_pack_expiry_days">Pack Expiry Days (optional, Session Pack)</label>
-          <input id="default_pack_expiry_days" name="default_pack_expiry_days" type="number" min="1" value="{{ studio.default_pack_expiry_days or '' }}" placeholder="Optional (no expiry)" />
+          <label for="default_pack_expiry_days">Pack Validity in Days (optional)</label>
+          <input id="default_pack_expiry_days" name="default_pack_expiry_days" type="number" min="1" value="{{ studio.default_pack_expiry_days or '' }}" placeholder="No expiry" />
         </div>
         <div class="form-group">
           <label for="upi_id">UPI ID (optional)</label>
-          <input id="upi_id" name="upi_id" value="{{ studio.upi_id or '' }}" />
+          <input id="upi_id" name="upi_id" value="{{ studio.upi_id or '' }}" placeholder="name@upi" />
         </div>
         <div class="form-group">
-          <label for="upi_payee_name">UPI Payee Name</label>
+          <label for="upi_payee_name">Account / Payee Name</label>
           <input id="upi_payee_name" name="upi_payee_name" value="{{ studio.upi_payee_name or '' }}" />
         </div>
         <div class="form-group">
-          <label for="payment_note">Payment Note</label>
+          <label for="payment_note">Payment Note (optional)</label>
           <input id="payment_note" name="payment_note" value="{{ studio.payment_note }}" />
         </div>
       </div>
@@ -78,32 +89,38 @@
       <div class="subcard">
         <strong>Logo &amp; Brand Palette</strong>
         <div class="form-group" style="margin-top: 10px;">
-          <label for="settings_logo">Upload New Logo (PNG/JPG/WebP, resized to 192×192)</label>
+          <label for="settings_logo">Upload New Logo (PNG, JPG, or WebP)</label>
           <input id="settings_logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" />
+          <div id="settings-logo-preview-wrap" class="row-wrap {% if not studio.logo_data_url %}hidden{% endif %}" style="margin-top: 10px;">
+            <img id="settings-logo-preview" src="{{ studio.logo_data_url or '' }}" alt="Logo preview" class="brand-mark" style="width: 56px; height: 56px;" />
+            <span class="muted">Logo preview</span>
+          </div>
           {% if studio.logo_data_url %}
-            <label style="display: inline-flex; align-items: center; gap: 6px; margin-top: 8px;">
-              <input type="checkbox" name="remove_logo" /> Remove current logo (use initials badge)
-            </label>
+            <div class="toggle-row" style="margin-top: 8px; padding-bottom: 0; border-bottom: none;">
+              <span>Remove current logo</span>
+              <label class="switch">
+                <input type="checkbox" name="remove_logo" />
+                <span class="slider"></span>
+              </label>
+            </div>
           {% endif %}
         </div>
 
-        {% if suggested_palettes %}
-          <div class="form-group">
-            <label>Suggested From Your Logo</label>
-            <div class="palette-grid">
-              {% for p in suggested_palettes %}
-                <button
-                  type="button"
-                  class="palette-swatch {% if studio.accent_color | lower == p.primary | lower %}selected{% endif %}"
-                  onclick="pickSettingsPalette('{{ p.primary }}', this)"
-                >
-                  <span class="palette-dot" style="background: {{ p.primary }};"></span>
-                  <span>{{ p.name }}</span>
-                </button>
-              {% endfor %}
-            </div>
+        <div id="settings-suggested-section" class="form-group {% if not suggested_palettes %}hidden{% endif %}">
+          <label>Suggested From Your Logo</label>
+          <div class="palette-grid" id="settings-suggested-palettes">
+            {% for p in suggested_palettes %}
+              <button
+                type="button"
+                class="palette-swatch {% if studio.accent_color | lower == p.primary | lower %}selected{% endif %}"
+                onclick="applyLivePalette('{{ p.primary }}', this, 'settings_accent_color')"
+              >
+                <span class="palette-dot" style="background: {{ p.primary }};"></span>
+                <span>{{ p.name }}</span>
+              </button>
+            {% endfor %}
           </div>
-        {% endif %}
+        </div>
 
         <div class="form-group">
           <label>Curated Palette Gallery</label>
@@ -112,7 +129,7 @@
               <button
                 type="button"
                 class="palette-swatch {% if studio.accent_color | lower == p.primary | lower %}selected{% endif %}"
-                onclick="pickSettingsPalette('{{ p.primary }}', this)"
+                onclick="applyLivePalette('{{ p.primary }}', this, 'settings_accent_color')"
               >
                 <span class="palette-dot" style="background: {{ p.primary }};"></span>
                 <span>{{ p.name }}</span>
@@ -125,40 +142,75 @@
       <div class="subcard">
         <strong>Feature Toggles</strong>
         <div class="toggle-row">
-          <span>Public Link-in-Bio Page (<a href="/s/{{ studio.slug }}" target="_blank">/s/{{ studio.slug }}</a>)</span>
-          <input type="checkbox" name="show_public_page" {% if studio.show_public_page %}checked{% endif %} />
+          <div>
+            <span>Public Studio Page</span>
+            {% if studio.show_public_page %}
+              <div class="row-wrap" style="gap: 6px; margin-top: 4px;">
+                <a href="/s/{{ studio.slug }}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Open Public Page ↗</a>
+                <button type="button" class="btn btn-outline btn-sm" onclick="copyPublicLink()">Copy Link</button>
+              </div>
+            {% endif %}
+          </div>
+          <label class="switch">
+            <input type="checkbox" name="show_public_page" {% if studio.show_public_page %}checked{% endif %} />
+            <span class="slider"></span>
+          </label>
         </div>
         <div class="toggle-row">
           <span>Multi-Location Venues</span>
-          <input type="checkbox" name="enable_multi_location" {% if studio.enable_multi_location %}checked{% endif %} />
+          <label class="switch">
+            <input type="checkbox" name="enable_multi_location" {% if studio.enable_multi_location %}checked{% endif %} />
+            <span class="slider"></span>
+          </label>
         </div>
         <div class="toggle-row">
           <span>Enquiries &amp; Lead Capture</span>
-          <input type="checkbox" name="enable_enquiries" {% if studio.enable_enquiries %}checked{% endif %} />
+          <label class="switch">
+            <input type="checkbox" name="enable_enquiries" {% if studio.enable_enquiries %}checked{% endif %} />
+            <span class="slider"></span>
+          </label>
         </div>
         <div class="toggle-row">
-          <span>Trial Class Tracking (inside Enquiries)</span>
-          <input type="checkbox" name="enable_trials" {% if studio.enable_trials %}checked{% endif %} />
+          <span>Trial Class Tracking</span>
+          <label class="switch">
+            <input type="checkbox" name="enable_trials" {% if studio.enable_trials %}checked{% endif %} />
+            <span class="slider"></span>
+          </label>
         </div>
         <div class="toggle-row">
           <span>{{ labels.portal_title }} Links</span>
-          <input type="checkbox" name="enable_portal" {% if studio.enable_portal %}checked{% endif %} />
+          <label class="switch">
+            <input type="checkbox" name="enable_portal" {% if studio.enable_portal %}checked{% endif %} />
+            <span class="slider"></span>
+          </label>
         </div>
         <div class="toggle-row">
           <span>UPI QR Payments</span>
-          <input type="checkbox" name="enable_upi_qr" {% if studio.enable_upi_qr %}checked{% endif %} />
+          <label class="switch">
+            <input type="checkbox" name="enable_upi_qr" {% if studio.enable_upi_qr %}checked{% endif %} />
+            <span class="slider"></span>
+          </label>
         </div>
         <div class="toggle-row">
-          <span>Updates / Broadcast List</span>
-          <input type="checkbox" name="enable_updates_list" {% if studio.enable_updates_list %}checked{% endif %} />
+          <span>Studio Updates List</span>
+          <label class="switch">
+            <input type="checkbox" name="enable_updates_list" {% if studio.enable_updates_list %}checked{% endif %} />
+            <span class="slider"></span>
+          </label>
         </div>
         <div class="toggle-row">
-          <span>1-Tap WhatsApp Nudges (wa.me)</span>
-          <input type="checkbox" name="enable_whatsapp_nudges" {% if studio.enable_whatsapp_nudges %}checked{% endif %} />
+          <span>WhatsApp Reminders</span>
+          <label class="switch">
+            <input type="checkbox" name="enable_whatsapp_nudges" {% if studio.enable_whatsapp_nudges %}checked{% endif %} />
+            <span class="slider"></span>
+          </label>
         </div>
         <div class="toggle-row">
-          <span>Add-on Charges (Kits, Costumes, Drop-ins)</span>
-          <input type="checkbox" name="enable_addon_charges" {% if studio.enable_addon_charges %}checked{% endif %} />
+          <span>Extra Charges (Kits, Costumes, Drop-ins)</span>
+          <label class="switch">
+            <input type="checkbox" name="enable_addon_charges" {% if studio.enable_addon_charges %}checked{% endif %} />
+            <span class="slider"></span>
+          </label>
         </div>
       </div>
 
@@ -166,11 +218,22 @@
     </form>
   </div>
 
+  <script src="/static/brand_picker.js"></script>
   <script>
-    function pickSettingsPalette(hex, btnEl) {
-      document.getElementById("settings_accent_color").value = hex;
-      document.querySelectorAll(".palette-swatch").forEach((el) => el.classList.remove("selected"));
-      if (btnEl) btnEl.classList.add("selected");
+    initLogoPalettePicker({
+      fileInputId: "settings_logo",
+      previewImgId: "settings-logo-preview",
+      previewWrapId: "settings-logo-preview-wrap",
+      suggestedContainerId: "settings-suggested-palettes",
+      suggestedSectionId: "settings-suggested-section",
+      hiddenInputId: "settings_accent_color",
+    });
+
+    function copyPublicLink() {
+      const url = `${window.location.origin}/s/{{ studio.slug }}`;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(url);
+      }
     }
   </script>
 {% endblock %}

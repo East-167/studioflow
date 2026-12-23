@@ -15,7 +15,10 @@
     <div class="row-between">
       <h2 style="margin: 0;">Enquiries{% if studio.enable_trials %} &amp; Trials{% endif %}</h2>
       {% if studio.show_public_page %}
-        <a href="/s/{{ studio.slug }}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Public Page (/s/{{ studio.slug }})</a>
+        <div class="row-wrap" style="gap: 6px;">
+          <a href="/s/{{ studio.slug }}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Open Public Page ↗</a>
+          <button type="button" class="btn btn-outline btn-sm" onclick="navigator.clipboard && navigator.clipboard.writeText(window.location.origin + '/s/{{ studio.slug }}')">Copy Link</button>
+        </div>
       {% endif %}
     </div>
 

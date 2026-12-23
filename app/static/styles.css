@@ -1,24 +1,24 @@
 :root {
-  --bg: #f6f0e4;
-  --surface: #fffdf8;
-  --surface-soft: #efe6d5;
-  --header-bg: #161412;
-  --header-text: #fbf7ef;
-  --accent-gold: #d4a24c;
-  --text: #1c1917;
-  --muted: #6b6257;
-  --border: #e2d5be;
+  --bg: #F8FAFC;
+  --surface: #FFFFFF;
+  --surface-soft: #F1F5F9;
+  --header-bg: #0F172A;
+  --header-text: #F8FAFC;
+  --accent-gold: #b47b16;
+  --text: #0F172A;
+  --muted: #64748B;
+  --border: #E2E8F0;
   --primary: #b47b16;
   --primary-dark: #93620f;
   --primary-soft: #fbf3e2;
   --on-primary: #ffffff;
-  --teal: #146c5e;
-  --teal-soft: #e7f5f2;
-  --amber: #b45309;
-  --amber-soft: #fef3c7;
-  --danger: #b93822;
-  --danger-soft: #fdf0ed;
-  --radius: 16px;
+  --teal: #0D9488;
+  --teal-soft: #CCFBF1;
+  --amber: #D97706;
+  --amber-soft: #FEF3C7;
+  --danger: #DC2626;
+  --danger-soft: #FEE2E2;
+  --radius: 12px;
 }
 
 * {
@@ -27,7 +27,7 @@
 
 body {
   margin: 0;
-  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
@@ -102,18 +102,17 @@ a {
 }
 
 .brand-title {
-  font-family: "DM Serif Display", Georgia, serif;
-  font-weight: 400;
-  font-size: 18px;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
   color: var(--header-text);
   white-space: nowrap;
 }
 
 .brand-sub {
   font-size: 12px;
-  color: var(--accent-gold);
+  color: #94A3B8;
   white-space: nowrap;
 }
 
@@ -171,10 +170,9 @@ h1, h2, h3 {
 }
 
 h1 {
-  font-family: "DM Serif Display", Georgia, serif;
-  font-weight: 400;
-  font-size: 25px;
-  letter-spacing: -0.01em;
+  font-weight: 700;
+  font-size: 26px;
+  letter-spacing: -0.02em;
 }
 
 h2 { font-size: 17px; font-weight: 700; }
@@ -317,23 +315,54 @@ label {
   color: #334155;
 }
 
-input[type="text"],
-input[type="tel"],
-input[type="password"],
-input[type="number"],
-input[type="date"],
-input[type="time"],
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="submit"]):not([type="button"]),
 select,
 textarea {
+  box-sizing: border-box;
   width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid #d5c5aa;
-  border-radius: 12px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
   font-size: 15px;
   font-family: inherit;
-  background: var(--surface);
+  background: #FFFFFF;
   color: var(--text);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+textarea {
+  height: auto;
+  min-height: 88px;
+  padding: 10px 12px;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+input[type="file"] {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px dashed #CBD5E1;
+  border-radius: 10px;
+  background: #F8FAFC;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.form-group label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 5px;
 }
 
 input:focus,
@@ -476,18 +505,31 @@ textarea:focus {
 }
 
 .seg-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 6px;
+  padding: 5px;
   border-radius: 12px;
   border: 1px solid var(--border);
-  background: var(--surface-soft);
-  margin-bottom: 14px;
+  background: var(--surface);
+  margin-bottom: 16px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.seg-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .seg-tab {
-  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-height: 36px;
+  padding: 6px 14px;
   border: none;
   border-radius: 9px;
   background: transparent;
@@ -496,12 +538,13 @@ textarea:focus {
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .seg-tab.active {
-  background: #fff;
-  color: var(--text);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  background: var(--primary);
+  color: var(--on-primary, #ffffff);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
 .stat-grid {
@@ -1028,10 +1071,55 @@ details summary {
 
 .subcard {
   border: 1px solid var(--border);
-  background: var(--surface-soft);
+  background: var(--bg);
   border-radius: 12px;
-  padding: 12px;
-  margin-top: 10px;
+  padding: 14px;
+  margin-top: 12px;
+}
+
+/* Modern Pill Toggle Switch */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.switch .slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background-color: #CBD5E1;
+  border-radius: 999px;
+  transition: background-color 0.2s ease;
+}
+
+.switch .slider::before {
+  content: "";
+  position: absolute;
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background-color: #FFFFFF;
+  border-radius: 50%;
+  transition: transform 0.2s ease;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
+}
+
+.switch input:checked + .slider {
+  background-color: var(--primary);
+}
+
+.switch input:checked + .slider::before {
+  transform: translateX(20px);
 }
 
 .hidden {
