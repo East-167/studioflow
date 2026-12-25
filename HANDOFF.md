@@ -32,7 +32,12 @@
   - Removed technical jargon across all templates, streamlined `/signup` (dynamic billing mode fields, 3 key toggles, silent `₹` + `<Studio Name> Fees` defaults), and added `app/static/brand_picker.js` for instant client-side `<canvas>` logo color extraction and live CSS theme preview.
   - Cleaned up QR placement: removed UPI QR from Owner Fees Ledger (`/admin/fees`) and updated `/p/<token>` Portal to show Attendance Cycle dots, Days Attended date chips, an on-demand `Pay` button opening a QR modal (`Pay via UPI` + `I've Paid`), and a `← Back to Teacher` preview bar when viewed by a logged-in studio owner.
   - Fixed Monthly billing display & join-date timing: replaced 8 cycle dots with `Monthly: Current Period Due` / `Monthly: Paid` status pills + attended count, deferred monthly due until first attended class, and added a `First month already paid` toggle on Add Student/Member.
-  - Verified full test suite (`15 passed`).
+- **Stage 6 (Privacy-First Super Admin & Free 15-Student Cap)**:
+  - Added `plan_tier` (`free`/`beta`/`pro`), `max_students` (default `15` on `free`), `last_active_at`, and `admin_notes` on `Studio` with safe `ALTER TABLE` startup migrations.
+  - Added stealth env-var Super Admin auth (`SUPERADMIN_PHONE`, `SUPERADMIN_PIN`, `SUPPORT_WHATSAPP`) returning `404` for non-superadmin requests and blocking `SUPERADMIN_PHONE` on `/signup`.
+  - Built `/superadmin` KPI dashboard & searchable studios table using aggregate counts only (zero student/parent/enquiry PII) with CSRF-protected plan switching, pause/reactivate, one-time PIN reset, private `admin_notes`, and typed-name delete confirmation.
+  - Enforced the 15-student Free cap on `/admin/students` and `/admin/enquiries/{id}/convert` with a 1-tap WhatsApp upgrade CTA.
+  - Verified full test suite (`18 passed`).
 
 ## Running Locally
 ```powershell

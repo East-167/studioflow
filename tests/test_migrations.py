@@ -96,6 +96,10 @@ def test_startup_migrations_upgrade_legacy_stage3_db():
     assert "studios.enable_trials" in applied
     assert "studios.enable_whatsapp_nudges" in applied
     assert "studios.enable_addon_charges" in applied
+    assert "studios.plan_tier" in applied
+    assert "studios.max_students" in applied
+    assert "studios.last_active_at" in applied
+    assert "studios.admin_notes" in applied
     assert "batches.billing_mode" in applied
     assert "enrollments.pack_purchased_on" in applied
 

@@ -63,7 +63,13 @@ class Studio(Base):
     enable_whatsapp_nudges: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     enable_addon_charges: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
+    plan_tier: Mapped[str] = mapped_column(String(20), nullable=False, default="free")
+    max_students: Mapped[int | None] = mapped_column(Integer, nullable=True, default=15)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_active_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
+    admin_notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )

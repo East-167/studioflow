@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ studio.studio_name }} — Temporarily Paused{% endblock %}
+
+{% block content %}
+  <div class="card" style="text-align: center; padding: 28px 18px;">
+    <h2 style="margin-top: 0;">{{ studio.studio_name }} is temporarily paused</h2>
+    <p class="muted" style="margin-bottom: 0;">
+      This portal is currently paused. Please contact the studio directly if you need assistance.
+    </p>
+  </div>
+{% endblock %}

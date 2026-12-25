@@ -22,6 +22,17 @@
       {% endif %}
     </div>
 
+    {% if is_capped %}
+      <div class="flash flash-error" style="margin-top: 10px;">
+        You've reached the {{ studio.plan_tier | title }} plan limit of {{ max_students }} active {{ labels.students | lower }}.
+        {% if upgrade_wa_url %}
+          <div style="margin-top: 8px;">
+            <a href="{{ upgrade_wa_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary">Upgrade to Pro via WhatsApp</a>
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
+
     {% if enquiry_rows %}
       <div class="list-divide" style="margin-top: 12px;">
         {% for row in enquiry_rows %}

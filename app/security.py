@@ -3,6 +3,7 @@
 from collections import defaultdict
 import hashlib
 import hmac
+import os
 import secrets
 import time
 
@@ -54,6 +55,32 @@ def generate_family_code() -> str:
 def generate_magic_token() -> str:
     """Generate an unguessable URL-safe token for private parent login links."""
     return secrets.token_urlsafe(24)
+
+
+def get_superadmin_phone() -> str:
+    """Return normalized SUPERADMIN_PHONE from environment, or empty string if unset."""
+    raw = (os.getenv("SUPERADMIN_PHONE") or "").strip()
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    if len(digits) > 10 and digits.startswith("91") and len(digits) == 12:
+        return digits[2:]
+    return digits or raw
+
+
+def get_support_whatsapp() -> str:
+    """Return SUPPORT_WHATSAPP digits from environment, or empty string if unset."""
+    raw = (os.getenv("SUPPORT_WHATSAPP") or "").strip()
+    return "".join(ch for ch in raw if ch.isdigit())
+
+
+def verify_superadmin_credentials(phone: str, pin: str) -> bool:
+    """Constant-time check against SUPERADMIN_PHONE and SUPERADMIN_PIN env vars."""
+    expected_phone = get_superadmin_phone()
+    expected_pin = (os.getenv("SUPERADMIN_PIN") or "").strip()
+    if not expected_phone or not expected_pin:
+        return False
+    return hmac.compare_digest(phone or "", expected_phone) and hmac.compare_digest(
+        (pin or "").strip(), expected_pin
+    )
 
 
 class LoginRateLimiter:

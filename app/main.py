@@ -1,10 +1,11 @@
 """StudioFlow FastAPI application: onboarding, smart branding, teacher/admin modes, and portal."""
 
 from contextlib import asynccontextmanager
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import os
 from pathlib import Path
 import re
+import secrets
 from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile, status
@@ -12,7 +13,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.billing import (
@@ -56,9 +57,12 @@ from app.security import (
     LoginRateLimiter,
     generate_family_code,
     generate_magic_token,
+    get_superadmin_phone,
+    get_support_whatsapp,
     hash_pin,
     validate_pin_format,
     verify_pin,
+    verify_superadmin_credentials,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -125,8 +129,15 @@ def _verify_csrf(request: Request, submitted_token: str) -> None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Expired CSRF token.") from exc
 
 
-def _set_session_cookie(response: RedirectResponse, studio_id: int, role: str = "admin") -> None:
-    token = _session_serializer.dumps({"studio_id": studio_id, "role": role})
+def _set_session_cookie(
+    response: RedirectResponse,
+    studio_id: int | None,
+    role: str = "admin",
+) -> None:
+    payload = {"role": role}
+    if studio_id is not None:
+        payload["studio_id"] = studio_id
+    token = _session_serializer.dumps(payload)
     response.set_cookie(
         SESSION_COOKIE,
         token,
@@ -202,6 +213,36 @@ def get_current_studio(request: Request, db: Session = Depends(get_db)) -> Studi
             headers={"Location": "/login"},
         )
     return studio
+
+
+def require_superadmin(request: Request) -> dict:
+    """Stealth guard: return 404 for any request without a valid role='superadmin' cookie."""
+    session_data = _get_session_data(request)
+    if not session_data or session_data.get("role") != "superadmin":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+    return session_data
+
+
+def _check_student_cap(db: Session, studio: Studio) -> tuple[bool, int, int | None]:
+    """Return (is_capped, active_student_count, max_students)."""
+    active_count = db.scalar(
+        select(func.count(Student.id)).where(
+            Student.studio_id == studio.id,
+            Student.is_active.is_(True),
+        )
+    ) or 0
+    cap = studio.max_students
+    if cap is not None and active_count >= cap:
+        return True, active_count, cap
+    return False, active_count, cap
+
+
+def _build_upgrade_wa_url(studio: Studio) -> str:
+    support_phone = get_support_whatsapp()
+    if not support_phone:
+        return ""
+    msg = quote(f"Hi, I'd like to upgrade {studio.studio_name} to Pro")
+    return f"https://wa.me/{support_phone}?text={msg}"
 
 
 def _logo_suggestions_for_studio(studio: Studio) -> list[dict[str, str]]:
@@ -323,7 +364,8 @@ def _build_student_nudges(
 @app.get("/", response_class=HTMLResponse)
 def landing_page(request: Request, db: Session = Depends(get_db)):
     session_data = _get_session_data(request)
-    current_studio = db.get(Studio, session_data["studio_id"]) if session_data else None
+    studio_id = session_data.get("studio_id") if session_data else None
+    current_studio = db.get(Studio, studio_id) if studio_id else None
     return _render(request, "landing.html", {"studio": current_studio})
 
 
@@ -389,6 +431,9 @@ async def signup_submit(
         if not cleaned_name:
             raise ValueError("Please enter your studio name.")
         phone = validate_phone(owner_phone)
+        superadmin_phone = get_superadmin_phone()
+        if superadmin_phone and phone == superadmin_phone:
+            raise ValueError("This mobile number cannot be used to register a studio.")
         cleaned_pin = validate_pin_format(pin, min_len=4, max_len=6)
         mode = audience_mode if audience_mode in {"kids_parents", "adult_members"} else "kids_parents"
 
@@ -440,6 +485,9 @@ async def signup_submit(
             enable_updates_list=_parse_checkbox(enable_updates_list),
             enable_whatsapp_nudges=_parse_checkbox(enable_whatsapp_nudges),
             enable_addon_charges=_parse_checkbox(enable_addon_charges),
+            plan_tier="free",
+            max_students=15,
+            last_active_at=datetime.now(timezone.utc),
         )
         db.add(studio)
         db.commit()
@@ -499,7 +547,13 @@ def login_submit(
             status_code=429,
         )
 
-    query = select(Studio).where(Studio.owner_phone == phone, Studio.is_active.is_(True))
+    if verify_superadmin_credentials(phone, pin):
+        login_rate_limiter.reset(client_ip, phone)
+        response = RedirectResponse(url="/superadmin", status_code=status.HTTP_303_SEE_OTHER)
+        _set_session_cookie(response, None, role="superadmin")
+        return response
+
+    query = select(Studio).where(Studio.owner_phone == phone)
     if studio_slug.strip():
         query = query.where(Studio.slug == studio_slug.strip().lower())
     candidates = db.scalars(query).all()
@@ -519,7 +573,20 @@ def login_submit(
             status_code=401,
         )
 
+    if not matched_studio.is_active:
+        return _render(
+            request,
+            "login.html",
+            {
+                "studio": None,
+                "error": "This studio is currently paused. Please contact support to reactivate.",
+            },
+            status_code=403,
+        )
+
     login_rate_limiter.reset(client_ip, phone)
+    matched_studio.last_active_at = datetime.now(timezone.utc)
+    db.commit()
     response = RedirectResponse(url="/teacher", status_code=status.HTTP_303_SEE_OTHER)
     _set_session_cookie(response, matched_studio.id, role="admin")
     return response
@@ -662,6 +729,7 @@ def mark_attendance(
                 status=cleaned_status,
             )
         )
+    studio.last_active_at = datetime.now(timezone.utc)
     db.commit()
 
     return RedirectResponse(
@@ -913,6 +981,8 @@ def admin_directory(
             }
         )
 
+    is_capped, active_student_count, max_students = _check_student_cap(db, studio)
+
     return _render(
         request,
         "admin_directory.html",
@@ -922,6 +992,10 @@ def admin_directory(
             "locations": locations,
             "batches": batches,
             "directory_rows": directory_rows,
+            "is_capped": is_capped,
+            "active_student_count": active_student_count,
+            "max_students": max_students,
+            "upgrade_wa_url": _build_upgrade_wa_url(studio),
         },
     )
 
@@ -960,6 +1034,15 @@ def admin_add_batch(
     db: Session = Depends(get_db),
 ):
     _verify_csrf(request, csrf_token)
+    is_capped, _, cap = _check_student_cap(db, studio)
+    if is_capped:
+        response = RedirectResponse(url="/admin/directory", status_code=status.HTTP_303_SEE_OTHER)
+        _set_flash(
+            response,
+            f"You've reached your {studio.plan_tier.title()} plan limit of {cap} active {get_labels(studio)['students'].lower()}. Upgrade to Pro to add more.",
+            kind="error",
+        )
+        return response
     try:
         days_norm = normalize_days(days_of_week)
         start_norm, end_norm = validate_time_range(start_time, end_time)
@@ -1014,6 +1097,15 @@ def admin_add_student(
     db: Session = Depends(get_db),
 ):
     _verify_csrf(request, csrf_token)
+    is_capped, _, cap = _check_student_cap(db, studio)
+    if is_capped:
+        response = RedirectResponse(url="/admin/directory", status_code=status.HTTP_303_SEE_OTHER)
+        _set_flash(
+            response,
+            f"You've reached your {studio.plan_tier.title()} plan limit of {cap} active {get_labels(studio)['students'].lower()}. Upgrade to Pro to add more.",
+            kind="error",
+        )
+        return response
     try:
         phone = validate_phone(parent_phone)
         batch = db.scalars(
@@ -1149,6 +1241,15 @@ async def admin_settings_save(
     db: Session = Depends(get_db),
 ):
     _verify_csrf(request, csrf_token)
+    is_capped, _, cap = _check_student_cap(db, studio)
+    if is_capped:
+        response = RedirectResponse(url="/admin/directory", status_code=status.HTTP_303_SEE_OTHER)
+        _set_flash(
+            response,
+            f"You've reached your {studio.plan_tier.title()} plan limit of {cap} active {get_labels(studio)['students'].lower()}. Upgrade to Pro to add more.",
+            kind="error",
+        )
+        return response
     try:
         if _parse_checkbox(remove_logo):
             studio.logo_data_url = None
@@ -1220,8 +1321,10 @@ def customer_portal(
         raise HTTPException(status_code=404, detail="Portal link not found.")
 
     studio = db.get(Studio, access.studio_id)
-    if not studio or not studio.is_active or not studio.enable_portal:
+    if not studio or not studio.enable_portal:
         raise HTTPException(status_code=404, detail="Portal is unavailable.")
+    if not studio.is_active:
+        return _render(request, "paused.html", {"studio": studio}, status_code=403)
 
     students = db.scalars(
         select(Student).where(
@@ -1383,6 +1486,8 @@ def admin_enquiries(
             )
         rows.append({"enquiry": enq, "trial_wa_url": trial_wa_url})
 
+    is_capped, active_student_count, max_students = _check_student_cap(db, studio)
+
     return _render(
         request,
         "admin_enquiries.html",
@@ -1392,6 +1497,10 @@ def admin_enquiries(
             "enquiry_rows": rows,
             "batches": batches,
             "allowed_statuses": allowed_statuses,
+            "is_capped": is_capped,
+            "active_student_count": active_student_count,
+            "max_students": max_students,
+            "upgrade_wa_url": _build_upgrade_wa_url(studio),
         },
     )
 
@@ -1408,6 +1517,15 @@ def admin_update_enquiry_status(
     _verify_csrf(request, csrf_token)
     if not studio.enable_enquiries:
         raise HTTPException(status_code=404, detail="Enquiries feature is disabled.")
+    is_capped, _, cap = _check_student_cap(db, studio)
+    if is_capped:
+        response = RedirectResponse(url="/admin/enquiries", status_code=status.HTTP_303_SEE_OTHER)
+        _set_flash(
+            response,
+            f"You've reached your {studio.plan_tier.title()} plan limit of {cap} active {get_labels(studio)['students'].lower()}. Upgrade to Pro to convert more.",
+            kind="error",
+        )
+        return response
     enq = db.scalars(
         select(Enquiry).where(Enquiry.id == enquiry_id, Enquiry.studio_id == studio.id)
     ).first()
@@ -1437,6 +1555,15 @@ def admin_convert_enquiry(
     _verify_csrf(request, csrf_token)
     if not studio.enable_enquiries:
         raise HTTPException(status_code=404, detail="Enquiries feature is disabled.")
+    is_capped, _, cap = _check_student_cap(db, studio)
+    if is_capped:
+        response = RedirectResponse(url="/admin/enquiries", status_code=status.HTTP_303_SEE_OTHER)
+        _set_flash(
+            response,
+            f"You've reached your {studio.plan_tier.title()} plan limit of {cap} active {get_labels(studio)['students'].lower()}. Upgrade to Pro to convert more.",
+            kind="error",
+        )
+        return response
     enq = db.scalars(
         select(Enquiry).where(Enquiry.id == enquiry_id, Enquiry.studio_id == studio.id)
     ).first()
@@ -1605,3 +1732,231 @@ def public_studio_enquire(
         return response
 
     return RedirectResponse(url=f"/s/{slug}?submitted=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+# ---------------------------------------------------------------------------
+# Stealth Privacy-First Super Admin (/superadmin)
+# ---------------------------------------------------------------------------
+
+
+@app.get("/superadmin", response_class=HTMLResponse)
+def superadmin_dashboard(
+    request: Request,
+    q: str = "",
+    _admin: dict = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    now = datetime.now(timezone.utc)
+    cutoff_7d = now - timedelta(days=7)
+    cutoff_30d = date.today() - timedelta(days=30)
+
+    all_studios = db.scalars(select(Studio).order_by(Studio.created_at.desc())).all()
+
+    batch_counts = dict(
+        db.execute(select(Batch.studio_id, func.count(Batch.id)).group_by(Batch.studio_id)).all()
+    )
+    student_counts = dict(
+        db.execute(
+            select(Student.studio_id, func.count(Student.id))
+            .where(Student.is_active.is_(True))
+            .group_by(Student.studio_id)
+        ).all()
+    )
+    att_30d_counts = dict(
+        db.execute(
+            select(Attendance.studio_id, func.count(Attendance.id))
+            .where(Attendance.session_date >= cutoff_30d)
+            .group_by(Attendance.studio_id)
+        ).all()
+    )
+    payment_counts = dict(
+        db.execute(
+            select(Payment.studio_id, func.count(Payment.id))
+            .where(Payment.status == "confirmed")
+            .group_by(Payment.studio_id)
+        ).all()
+    )
+
+    def _aware(dt: datetime | None) -> datetime | None:
+        if dt is None:
+            return None
+        return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+    total_studios = len(all_studios)
+    new_7d = sum(1 for s in all_studios if (_aware(s.created_at) or now) >= cutoff_7d)
+    active_7d = sum(
+        1 for s in all_studios if s.last_active_at and _aware(s.last_active_at) >= cutoff_7d
+    )
+    total_active_students = sum(student_counts.values())
+    tier_counts = {
+        "free": sum(1 for s in all_studios if s.plan_tier == "free"),
+        "beta": sum(1 for s in all_studios if s.plan_tier == "beta"),
+        "pro": sum(1 for s in all_studios if s.plan_tier == "pro"),
+    }
+
+    search = q.strip().lower()
+    filtered_studios = [
+        s
+        for s in all_studios
+        if not search
+        or search in s.studio_name.lower()
+        or search in s.slug.lower()
+        or search in s.business_category.lower()
+        or search in s.owner_phone.lower()
+    ]
+
+    rows = []
+    for s in filtered_studios:
+        rows.append(
+            {
+                "studio": s,
+                "batch_count": batch_counts.get(s.id, 0),
+                "student_count": student_counts.get(s.id, 0),
+                "att_30d_count": att_30d_counts.get(s.id, 0),
+                "confirmed_payments": payment_counts.get(s.id, 0),
+                "wa_url": f"https://wa.me/91{s.owner_phone}",
+            }
+        )
+
+    return _render(
+        request,
+        "superadmin.html",
+        {
+            "studio": None,
+            "q": q,
+            "total_studios": total_studios,
+            "new_7d": new_7d,
+            "active_7d": active_7d,
+            "total_active_students": total_active_students,
+            "tier_counts": tier_counts,
+            "rows": rows,
+        },
+    )
+
+
+@app.post("/superadmin/studios/{studio_id}/plan")
+def superadmin_update_plan(
+    studio_id: int,
+    request: Request,
+    csrf_token: str = Form(""),
+    plan_tier: str = Form("free"),
+    max_students: str = Form(""),
+    _admin: dict = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    _verify_csrf(request, csrf_token)
+    target = db.get(Studio, studio_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Studio not found.")
+
+    tier = plan_tier.strip().lower()
+    if tier not in {"free", "beta", "pro"}:
+        tier = "free"
+    target.plan_tier = tier
+
+    cleaned_cap = max_students.strip()
+    if cleaned_cap.isdigit() and int(cleaned_cap) > 0:
+        target.max_students = int(cleaned_cap)
+    elif tier == "free":
+        target.max_students = 15
+    else:
+        target.max_students = None
+
+    db.commit()
+    response = RedirectResponse(url="/superadmin", status_code=status.HTTP_303_SEE_OTHER)
+    _set_flash(response, f"Updated {target.studio_name} to {tier.upper()} plan.")
+    return response
+
+
+@app.post("/superadmin/studios/{studio_id}/toggle-active")
+def superadmin_toggle_active(
+    studio_id: int,
+    request: Request,
+    csrf_token: str = Form(""),
+    _admin: dict = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    _verify_csrf(request, csrf_token)
+    target = db.get(Studio, studio_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Studio not found.")
+    target.is_active = not target.is_active
+    db.commit()
+    state = "reactivated" if target.is_active else "paused"
+    response = RedirectResponse(url="/superadmin", status_code=status.HTTP_303_SEE_OTHER)
+    _set_flash(response, f"{target.studio_name} has been {state}.")
+    return response
+
+
+@app.post("/superadmin/studios/{studio_id}/reset-pin")
+def superadmin_reset_pin(
+    studio_id: int,
+    request: Request,
+    csrf_token: str = Form(""),
+    _admin: dict = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    _verify_csrf(request, csrf_token)
+    target = db.get(Studio, studio_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Studio not found.")
+    temp_pin = f"{secrets.randbelow(900000) + 100000}"
+    target.pin_hash = hash_pin(temp_pin)
+    db.commit()
+    response = RedirectResponse(url="/superadmin", status_code=status.HTTP_303_SEE_OTHER)
+    _set_flash(
+        response,
+        f"Temporary PIN for {target.studio_name} ({target.owner_phone}): {temp_pin} (shown once).",
+    )
+    return response
+
+
+@app.post("/superadmin/studios/{studio_id}/notes")
+def superadmin_save_notes(
+    studio_id: int,
+    request: Request,
+    csrf_token: str = Form(""),
+    admin_notes: str = Form(""),
+    _admin: dict = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    _verify_csrf(request, csrf_token)
+    target = db.get(Studio, studio_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Studio not found.")
+    target.admin_notes = admin_notes.strip()
+    db.commit()
+    response = RedirectResponse(url="/superadmin", status_code=status.HTTP_303_SEE_OTHER)
+    _set_flash(response, f"Saved notes for {target.studio_name}.")
+    return response
+
+
+@app.post("/superadmin/studios/{studio_id}/delete")
+def superadmin_delete_studio(
+    studio_id: int,
+    request: Request,
+    csrf_token: str = Form(""),
+    confirm_text: str = Form(""),
+    _admin: dict = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    _verify_csrf(request, csrf_token)
+    target = db.get(Studio, studio_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Studio not found.")
+    cleaned = confirm_text.strip()
+    if cleaned not in {target.studio_name, target.slug}:
+        response = RedirectResponse(url="/superadmin", status_code=status.HTTP_303_SEE_OTHER)
+        _set_flash(
+            response,
+            f"Delete cancelled: type '{target.studio_name}' or '{target.slug}' to confirm.",
+            kind="error",
+        )
+        return response
+
+    name = target.studio_name
+    db.delete(target)
+    db.commit()
+    response = RedirectResponse(url="/superadmin", status_code=status.HTTP_303_SEE_OTHER)
+    _set_flash(response, f"Deleted studio '{name}'.")
+    return response
