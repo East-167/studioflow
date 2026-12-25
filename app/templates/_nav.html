@@ -7,3 +7,14 @@
   {% endif %}
   <a href="/admin/settings" class="seg-tab {% if active_nav == 'settings' %}active{% endif %}">Settings</a>
 </nav>
+{% if studio and studio.pro_claim_status == 'pending' and studio.plan_tier != 'pro' %}
+  <div class="card-soft row-between" style="padding: 10px 14px; margin-bottom: 14px;">
+    <div class="row-wrap" style="gap: 8px;">
+      <span class="badge badge-amber">Pro verification pending</span>
+      <span class="muted">We'll unlock unlimited {{ labels.students | lower }} once your payment is verified.</span>
+    </div>
+    {% if pro_pending_wa_url %}
+      <a href="{{ pro_pending_wa_url }}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Message on WhatsApp</a>
+    {% endif %}
+  </div>
+{% endif %}

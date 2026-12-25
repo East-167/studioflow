@@ -100,6 +100,9 @@ def test_startup_migrations_upgrade_legacy_stage3_db():
     assert "studios.max_students" in applied
     assert "studios.last_active_at" in applied
     assert "studios.admin_notes" in applied
+    assert "studios.pro_claim_status" in applied
+    assert "studios.pro_claim_utr" in applied
+    assert "studios.pro_claimed_at" in applied
     assert "batches.billing_mode" in applied
     assert "enrollments.pack_purchased_on" in applied
 

@@ -179,6 +179,7 @@ def _render(
         "flash": flash,
         "palette": palette,
         "labels": labels,
+        "pro_pending_wa_url": _build_upgrade_wa_url(studio) if studio else "",
         **context,
     }
     response = templates.TemplateResponse(request, template_name, full_ctx, status_code=status_code)
@@ -243,6 +244,17 @@ def _build_upgrade_wa_url(studio: Studio) -> str:
         return ""
     msg = quote(f"Hi, I'd like to upgrade {studio.studio_name} to Pro")
     return f"https://wa.me/{support_phone}?text={msg}"
+
+
+def _get_platform_upi_config() -> tuple[str, str, int]:
+    upi_id = (os.getenv("PLATFORM_UPI_ID") or "diipitnayyan@okicici").strip()
+    payee = (os.getenv("PLATFORM_UPI_PAYEE") or "StudioFlow Pro").strip()
+    raw_price = (os.getenv("PRO_PLAN_PRICE") or "199").strip()
+    try:
+        price = max(1, int(raw_price))
+    except ValueError:
+        price = 199
+    return upi_id, payee, price
 
 
 def _logo_suggestions_for_studio(studio: Studio) -> list[dict[str, str]]:
@@ -505,9 +517,69 @@ async def signup_submit(
             status_code=400,
         )
 
-    response = RedirectResponse(url="/teacher", status_code=status.HTTP_303_SEE_OTHER)
+    response = RedirectResponse(url="/choose-plan", status_code=status.HTTP_303_SEE_OTHER)
     _set_session_cookie(response, studio.id, role="admin")
-    _set_flash(response, f"Welcome to {studio.studio_name}! Your studio is ready.")
+    _set_flash(response, f"Welcome to {studio.studio_name}! Choose your plan to finish setup.")
+    return response
+
+
+@app.get("/choose-plan", response_class=HTMLResponse)
+def choose_plan_page(
+    request: Request,
+    studio: Studio = Depends(get_current_studio),
+):
+    upi_id, payee, pro_price = _get_platform_upi_config()
+    upi_uri = build_upi_uri(
+        upi_id,
+        payee,
+        pro_price,
+        f"StudioFlow Pro - {studio.studio_name}",
+    )
+    qr_uri = generate_upi_qr_data_uri(upi_uri)
+    return _render(
+        request,
+        "choose_plan.html",
+        {
+            "studio": studio,
+            "pro_price": pro_price,
+            "platform_upi_id": upi_id,
+            "upi_uri": upi_uri,
+            "qr_uri": qr_uri,
+        },
+    )
+
+
+@app.post("/choose-plan/free")
+def choose_plan_free(
+    request: Request,
+    csrf_token: str = Form(""),
+    studio: Studio = Depends(get_current_studio),
+    db: Session = Depends(get_db),
+):
+    _verify_csrf(request, csrf_token)
+    studio.plan_tier = "free"
+    studio.max_students = 15
+    db.commit()
+    response = RedirectResponse(url="/teacher", status_code=status.HTTP_303_SEE_OTHER)
+    _set_flash(response, f"{studio.studio_name} is ready on the Free plan (up to 15 students).")
+    return response
+
+
+@app.post("/choose-plan/pro-claim")
+def choose_plan_pro_claim(
+    request: Request,
+    csrf_token: str = Form(""),
+    pro_claim_utr: str = Form(""),
+    studio: Studio = Depends(get_current_studio),
+    db: Session = Depends(get_db),
+):
+    _verify_csrf(request, csrf_token)
+    studio.pro_claim_status = "pending"
+    studio.pro_claim_utr = pro_claim_utr.strip()
+    studio.pro_claimed_at = datetime.now(timezone.utc)
+    db.commit()
+    response = RedirectResponse(url="/teacher", status_code=status.HTTP_303_SEE_OTHER)
+    _set_flash(response, "Pro payment submitted! Your studio is ready while we verify your payment.")
     return response
 
 
@@ -1843,6 +1915,12 @@ def superadmin_dashboard(
             }
         )
 
+    pending_claims = sorted(
+        [s for s in all_studios if s.pro_claim_status == "pending"],
+        key=lambda s: _aware(s.pro_claimed_at) or now,
+        reverse=True,
+    )
+
     return _render(
         request,
         "superadmin.html",
@@ -1855,6 +1933,7 @@ def superadmin_dashboard(
             "active_7d": active_7d,
             "total_active_students": total_active_students,
             "tier_counts": tier_counts,
+            "pending_claims": pending_claims,
             "rows": rows,
         },
     )
@@ -1989,4 +2068,48 @@ def superadmin_delete_studio(
     db.commit()
     response = RedirectResponse(url="/superadmin", status_code=status.HTTP_303_SEE_OTHER)
     _set_flash(response, f"Deleted studio '{name}'.")
+    return response
+
+
+@app.post("/superadmin/studios/{studio_id}/approve-pro")
+def superadmin_approve_pro(
+    studio_id: int,
+    request: Request,
+    csrf_token: str = Form(""),
+    _admin: dict = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    _verify_csrf(request, csrf_token)
+    target = db.get(Studio, studio_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Studio not found.")
+    target.plan_tier = "pro"
+    target.max_students = None
+    target.pro_claim_status = "approved"
+    db.commit()
+    response = RedirectResponse(url="/superadmin", status_code=status.HTTP_303_SEE_OTHER)
+    _set_flash(response, f"Approved Pro plan for {target.studio_name}.")
+    return response
+
+
+@app.post("/superadmin/studios/{studio_id}/reject-pro")
+def superadmin_reject_pro(
+    studio_id: int,
+    request: Request,
+    csrf_token: str = Form(""),
+    _admin: dict = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    _verify_csrf(request, csrf_token)
+    target = db.get(Studio, studio_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Studio not found.")
+    target.plan_tier = "free"
+    target.max_students = 15
+    target.pro_claim_status = ""
+    target.pro_claim_utr = ""
+    target.pro_claimed_at = None
+    db.commit()
+    response = RedirectResponse(url="/superadmin", status_code=status.HTTP_303_SEE_OTHER)
+    _set_flash(response, f"Rejected Pro claim for {target.studio_name}; kept on Free plan.")
     return response

@@ -37,7 +37,11 @@
   - Added stealth env-var Super Admin auth (`SUPERADMIN_PHONE`, `SUPERADMIN_PIN`, `SUPPORT_WHATSAPP`) returning `404` for non-superadmin requests and blocking `SUPERADMIN_PHONE` on `/signup`.
   - Built `/superadmin` KPI dashboard & searchable studios table with quick filter pills (`All · Free · Beta · Pro · Paused`), compact summary rows + `Manage ▾` 3-section drawer (`Plan & Cap`, `Notes`, `Actions` with collapsible `Delete...`), human-readable categories, and aggregate counts only (zero student/parent/enquiry PII).
   - Enforced the 15-student Free cap on `/admin/students` and `/admin/enquiries/{id}/convert` with a 1-tap WhatsApp upgrade CTA.
-  - Verified full test suite (`18 passed`).
+- **Stage 7 (Step 4 Free vs Pro Plan Selection & Super Admin Approval)**:
+  - Added `pro_claim_status`, `pro_claim_utr`, and `pro_claimed_at` on `Studio` with safe `ALTER TABLE` startup migrations.
+  - Added `/choose-plan` Step 4 after `/signup` with Free (`₹0`) vs Pro (`PRO_PLAN_PRICE`, default `₹199`) cards (no Beta shown), Free 15-student confirmation modal, dynamic Platform UPI QR (`PLATFORM_UPI_ID` / `PLATFORM_UPI_PAYEE`), and `"I've Paid"` UTR claim submission.
+  - Added `"Pro verification pending"` badge + WhatsApp link in `_nav.html` and a **Pending Pro Claims** queue at the top of `/superadmin` with 1-tap **Approve Pro** and **Reject / Keep Free**.
+  - Verified full test suite (`20 passed`).
 
 ## Running Locally
 ```powershell

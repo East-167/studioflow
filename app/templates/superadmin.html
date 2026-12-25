@@ -9,6 +9,39 @@
 {% endblock %}
 
 {% block content %}
+  {% if pending_claims %}
+    <div class="card" style="border-color: var(--amber);">
+      <div class="row-between" style="margin-bottom: 10px;">
+        <h3 style="margin: 0;">Pending Pro Claims</h3>
+        <span class="badge badge-amber">{{ pending_claims | length }} waiting</span>
+      </div>
+      <div class="list-divide">
+        {% for pc in pending_claims %}
+          <div class="row-between" style="gap: 10px;">
+            <div>
+              <strong>{{ pc.studio_name }}</strong>
+              <span class="muted">· {{ pc.owner_phone }}</span>
+              <div class="muted" style="margin-top: 2px;">
+                UTR: <strong>{{ pc.pro_claim_utr or 'Not provided' }}</strong> ·
+                Claimed: {{ pc.pro_claimed_at.strftime('%Y-%m-%d %H:%M') if pc.pro_claimed_at else '—' }}
+              </div>
+            </div>
+            <div class="row-wrap" style="gap: 6px;">
+              <form method="post" action="/superadmin/studios/{{ pc.id }}/approve-pro" style="margin: 0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                <button type="submit" class="btn btn-sm btn-teal">Approve Pro</button>
+              </form>
+              <form method="post" action="/superadmin/studios/{{ pc.id }}/reject-pro" style="margin: 0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                <button type="submit" class="btn btn-sm btn-danger-outline">Reject / Keep Free</button>
+              </form>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
   <div class="stat-grid" style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 14px;">
     <div class="stat-box">
       <div class="stat-value">{{ total_studios }}</div>

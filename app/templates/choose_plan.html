@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Choose Your Plan — {{ studio.studio_name }}{% endblock %}
+
+{% block content %}
+  <div class="card" style="max-width: 680px; margin: 0 auto;">
+    <h2 style="margin-top: 0;">Step 4: Choose Your Plan</h2>
+    <p class="muted">You can upgrade anytime as your studio grows.</p>
+
+    <div class="form-grid" style="margin-top: 14px;">
+      <!-- Free Plan Card -->
+      <div class="subcard" style="margin-top: 0; display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+          <span class="badge badge-neutral">Free Plan</span>
+          <h3 style="margin-top: 8px; font-size: 22px;">₹0 <span class="muted" style="font-size: 13px; font-weight: 500;">/ month</span></h3>
+          <ul class="muted" style="padding-left: 18px; margin: 10px 0 16px;">
+            <li>Up to 15 active {{ labels.students | lower }}</li>
+            <li>All core attendance, billing &amp; portal features</li>
+          </ul>
+        </div>
+        <button type="button" class="btn btn-outline btn-block" onclick="openFreeConfirm()">
+          Choose Free Plan
+        </button>
+      </div>
+
+      <!-- Pro Plan Card -->
+      <div class="subcard" style="margin-top: 0; border-color: var(--primary); display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+          <span class="badge badge-teal">Pro Plan</span>
+          <h3 style="margin-top: 8px; font-size: 22px;">₹{{ pro_price }} <span class="muted" style="font-size: 13px; font-weight: 500;">/ month</span></h3>
+          <ul class="muted" style="padding-left: 18px; margin: 10px 0 16px;">
+            <li>Unlimited {{ labels.students | lower }}</li>
+            <li>Priority WhatsApp support</li>
+          </ul>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" onclick="showProPaymentCard()">
+          Choose Pro Plan
+        </button>
+      </div>
+    </div>
+
+    <!-- Pro UPI QR Payment Card -->
+    <div class="card hidden" id="pro-payment-card" style="margin-top: 16px; border-color: var(--primary);">
+      <h3 style="margin-top: 0;">Complete Pro Payment (₹{{ pro_price }}/month)</h3>
+      <p class="muted">Scan the QR code below or tap Open UPI App, then click I've Paid.</p>
+
+      <div class="qr-box" style="margin: 12px 0;">
+        <img src="{{ qr_uri }}" alt="StudioFlow Pro UPI QR" />
+        <div class="muted" style="font-size: 12px;">UPI ID: {{ platform_upi_id }}</div>
+        <a href="{{ upi_uri }}" class="btn btn-primary btn-sm">Open UPI App</a>
+      </div>
+
+      <form method="post" action="/choose-plan/pro-claim">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <div class="form-group">
+          <label for="pro_claim_utr">UTR / Payment Reference (optional)</label>
+          <input id="pro_claim_utr" name="pro_claim_utr" placeholder="e.g. 432198765432" />
+        </div>
+        <button type="submit" class="btn btn-teal btn-block">I've Paid</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Free Confirmation Modal -->
+  <div class="modal-backdrop hidden" id="free-confirm-modal" onclick="if (event.target === this) closeFreeConfirm()">
+    <div class="modal-card">
+      <h3 style="margin-top: 0;">Confirm Free Plan</h3>
+      <p class="muted">
+        Are you sure you want the Free plan? Free allows up to 15 active students, while Pro includes unlimited students.
+      </p>
+      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 14px;">
+        <form method="post" action="/choose-plan/free" style="margin: 0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <button type="submit" class="btn btn-outline btn-block">Yes, Continue with Free</button>
+        </form>
+        <button type="button" class="btn btn-primary btn-block" onclick="switchToProFromModal()">
+          No, Choose Pro Plan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function openFreeConfirm() {
+      document.getElementById("free-confirm-modal").classList.remove("hidden");
+    }
+    function closeFreeConfirm() {
+      document.getElementById("free-confirm-modal").classList.add("hidden");
+    }
+    function showProPaymentCard() {
+      const card = document.getElementById("pro-payment-card");
+      card.classList.remove("hidden");
+      card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    function switchToProFromModal() {
+      closeFreeConfirm();
+      showProPaymentCard();
+    }
+  </script>
+{% endblock %}

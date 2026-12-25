@@ -129,7 +129,7 @@ def test_landing_signup_login_and_full_studio_workflow(client_and_session):
         follow_redirects=False,
     )
     assert signup_res.status_code == 303
-    assert signup_res.headers["location"] == "/teacher"
+    assert signup_res.headers["location"] == "/choose-plan"
 
     # 4. Directory: Add location, batch, and member
     dir_page = client.get("/admin/directory")
@@ -409,7 +409,7 @@ def test_signup_multipart_form_with_logo_file_and_wizard_attributes(client_and_s
         follow_redirects=False,
     )
     assert res.status_code == 303
-    assert res.headers["location"] == "/teacher"
+    assert res.headers["location"] == "/choose-plan"
     assert "studioflow_session" in res.cookies
 
     with TestingSession() as db:
