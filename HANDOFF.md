@@ -35,7 +35,7 @@
 - **Stage 6 (Privacy-First Super Admin & Free 15-Student Cap)**:
   - Added `plan_tier` (`free`/`beta`/`pro`), `max_students` (default `15` on `free`), `last_active_at`, and `admin_notes` on `Studio` with safe `ALTER TABLE` startup migrations.
   - Added stealth env-var Super Admin auth (`SUPERADMIN_PHONE`, `SUPERADMIN_PIN`, `SUPPORT_WHATSAPP`) returning `404` for non-superadmin requests and blocking `SUPERADMIN_PHONE` on `/signup`.
-  - Built `/superadmin` KPI dashboard & searchable studios table using aggregate counts only (zero student/parent/enquiry PII) with CSRF-protected plan switching, pause/reactivate, one-time PIN reset, private `admin_notes`, and typed-name delete confirmation.
+  - Built `/superadmin` KPI dashboard & searchable studios table with quick filter pills (`All · Free · Beta · Pro · Paused`), compact summary rows + `Manage ▾` 3-section drawer (`Plan & Cap`, `Notes`, `Actions` with collapsible `Delete...`), human-readable categories, and aggregate counts only (zero student/parent/enquiry PII).
   - Enforced the 15-student Free cap on `/admin/students` and `/admin/enquiries/{id}/convert` with a 1-tap WhatsApp upgrade CTA.
   - Verified full test suite (`18 passed`).
 

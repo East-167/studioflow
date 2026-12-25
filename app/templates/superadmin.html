@@ -29,13 +29,25 @@
   </div>
 
   <div class="card">
-    <form method="get" action="/superadmin" class="row-wrap" style="gap: 8px;">
-      <input name="q" value="{{ q }}" placeholder="Search by studio name, category, or owner phone" style="flex: 1; min-width: 220px;" />
+    <form method="get" action="/superadmin" class="row-wrap" style="gap: 8px; margin-bottom: 10px;">
+      {% if active_filter %}
+        <input type="hidden" name="filter" value="{{ active_filter }}" />
+      {% endif %}
+      <input name="q" value="{{ q }}" placeholder="Search by studio name, category, or owner phone" style="flex: 1; min-width: 200px;" />
       <button type="submit" class="btn btn-primary btn-sm">Search</button>
       {% if q %}
-        <a href="/superadmin" class="btn btn-outline btn-sm">Clear</a>
+        <a href="/superadmin{% if active_filter %}?filter={{ active_filter }}{% endif %}" class="btn btn-outline btn-sm">Clear</a>
       {% endif %}
     </form>
+
+    <div class="pills">
+      {% set q_param = ('&q=' ~ (q | urlencode)) if q else '' %}
+      <a href="/superadmin{% if q %}?q={{ q | urlencode }}{% endif %}" class="pill {% if not active_filter %}active{% endif %}">All</a>
+      <a href="/superadmin?filter=free{{ q_param }}" class="pill {% if active_filter == 'free' %}active{% endif %}">Free</a>
+      <a href="/superadmin?filter=beta{{ q_param }}" class="pill {% if active_filter == 'beta' %}active{% endif %}">Beta</a>
+      <a href="/superadmin?filter=pro{{ q_param }}" class="pill {% if active_filter == 'pro' %}active{% endif %}">Pro</a>
+      <a href="/superadmin?filter=paused{{ q_param }}" class="pill {% if active_filter == 'paused' %}active{% endif %}">Paused</a>
+    </div>
   </div>
 
   {% if rows %}
@@ -43,74 +55,125 @@
       {% set s = row.studio %}
       <div class="card">
         <div class="row-between" style="align-items: flex-start; gap: 10px;">
-          <div>
-            <strong>{{ s.studio_name }}</strong>
-            <span class="badge badge-neutral">{{ s.business_category }}</span>
-            <span class="badge {% if s.plan_tier == 'pro' %}badge-teal{% elif s.plan_tier == 'beta' %}badge-amber{% else %}badge-neutral{% endif %}">
-              {{ s.plan_tier | upper }}
-            </span>
-            {% if not s.is_active %}
-              <span class="badge badge-danger">Paused</span>
-            {% endif %}
+          <div style="min-width: 0;">
+            <div class="row-wrap" style="gap: 6px; align-items: center;">
+              <strong>{{ s.studio_name }}</strong>
+              <span class="badge badge-neutral">{{ row.category_label }}</span>
+              <span class="badge {% if s.plan_tier == 'pro' %}badge-teal{% elif s.plan_tier == 'beta' %}badge-amber{% else %}badge-neutral{% endif %}">
+                {{ s.plan_tier | upper }}
+              </span>
+              {% if s.is_active %}
+                <span class="badge badge-teal">Active</span>
+              {% else %}
+                <span class="badge badge-danger">Paused</span>
+              {% endif %}
+            </div>
+
             <div class="muted" style="margin-top: 4px;">
-              Owner: {{ s.owner_phone }} ·
+              {{ s.owner_phone }} ·
               <a href="{{ row.wa_url }}" target="_blank" rel="noopener">WhatsApp</a> ·
               <a href="tel:{{ s.owner_phone }}">Call</a>
               {% if s.show_public_page %}
                 · <a href="/s/{{ s.slug }}" target="_blank" rel="noopener">Public Page ↗</a>
               {% endif %}
             </div>
+
             <div class="muted" style="margin-top: 2px;">
-              Created: {{ s.created_at.strftime('%Y-%m-%d') if s.created_at else '—' }} ·
-              Last active: {{ s.last_active_at.strftime('%Y-%m-%d %H:%M') if s.last_active_at else 'Never' }}
+              Created {{ s.created_at.strftime('%Y-%m-%d') if s.created_at else '—' }} ·
+              Last active {{ s.last_active_at.strftime('%Y-%m-%d %H:%M') if s.last_active_at else 'Never' }}
             </div>
-            <div class="muted" style="margin-top: 2px;">
-              Batches: {{ row.batch_count }} ·
-              Active Students: {{ row.student_count }} / {{ s.max_students if s.max_students is not none else 'Unlimited' }} ·
-              Attendance (30d): {{ row.att_30d_count }} ·
-              Confirmed Payments: {{ row.confirmed_payments }}
+
+            <div class="row-wrap" style="gap: 6px; margin-top: 8px;">
+              <span class="badge badge-neutral">Batches: {{ row.batch_count }}</span>
+              <span class="badge badge-neutral">Students: {{ row.student_count }}/{{ s.max_students if s.max_students is not none else '∞' }}</span>
+              <span class="badge badge-neutral">Att 30d: {{ row.att_30d_count }}</span>
+              <span class="badge badge-neutral">Paid: {{ row.confirmed_payments }}</span>
             </div>
           </div>
 
-          <div class="row-wrap" style="gap: 6px;">
-            <form method="post" action="/superadmin/studios/{{ s.id }}/toggle-active" style="margin: 0;">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <button type="submit" class="btn btn-sm {% if s.is_active %}btn-outline{% else %}btn-teal{% endif %}">
-                {% if s.is_active %}Pause{% else %}Reactivate{% endif %}
-              </button>
-            </form>
-            <form method="post" action="/superadmin/studios/{{ s.id }}/reset-pin" style="margin: 0;">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <button type="submit" class="btn btn-sm btn-outline">Reset Owner PIN</button>
-            </form>
-          </div>
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            onclick="toggleEl('manage-{{ s.id }}')"
+          >
+            Manage ▾
+          </button>
         </div>
 
-        <div class="subcard">
-          <div class="form-grid">
+        <!-- Collapsible 3-Section Manage Drawer -->
+        <div class="subcard hidden" id="manage-{{ s.id }}">
+          <!-- 1. Plan & Cap -->
+          <div style="margin-bottom: 12px;">
+            <div class="muted" style="font-size: 12px; font-weight: 600; margin-bottom: 6px;">Plan &amp; Cap</div>
             <form method="post" action="/superadmin/studios/{{ s.id }}/plan" class="row-wrap" style="gap: 6px; margin: 0;">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <select name="plan_tier" style="width: 110px;">
+              <select
+                name="plan_tier"
+                style="width: 110px;"
+                onchange="onTierChange(this, 'cap-{{ s.id }}')"
+              >
                 <option value="free" {% if s.plan_tier == 'free' %}selected{% endif %}>Free</option>
                 <option value="beta" {% if s.plan_tier == 'beta' %}selected{% endif %}>Beta</option>
                 <option value="pro" {% if s.plan_tier == 'pro' %}selected{% endif %}>Pro</option>
               </select>
-              <input name="max_students" type="number" min="1" value="{{ s.max_students or '' }}" placeholder="Cap (blank=auto)" style="width: 130px;" />
+              <input
+                id="cap-{{ s.id }}"
+                name="max_students"
+                type="number"
+                min="1"
+                value="{{ s.max_students or '' }}"
+                placeholder="Max Students (blank = Unlimited)"
+                style="flex: 1; min-width: 180px;"
+              />
               <button type="submit" class="btn btn-sm btn-primary">Save Plan</button>
             </form>
+          </div>
 
+          <!-- 2. Notes -->
+          <div style="margin-bottom: 12px;">
+            <div class="muted" style="font-size: 12px; font-weight: 600; margin-bottom: 6px;">Notes</div>
             <form method="post" action="/superadmin/studios/{{ s.id }}/notes" class="row-wrap" style="gap: 6px; margin: 0;">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <input name="admin_notes" value="{{ s.admin_notes }}" placeholder="Private admin notes" style="flex: 1; min-width: 140px;" />
+              <input name="admin_notes" value="{{ s.admin_notes }}" placeholder="Private admin notes" style="flex: 1; min-width: 180px;" />
               <button type="submit" class="btn btn-sm btn-outline">Save Note</button>
             </form>
           </div>
 
-          <form method="post" action="/superadmin/studios/{{ s.id }}/delete" class="row-wrap" style="gap: 6px; margin-top: 10px;">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-            <input name="confirm_text" placeholder="Type studio name to delete" style="flex: 1; min-width: 180px;" />
-            <button type="submit" class="btn btn-sm btn-danger-outline">Delete Studio</button>
-          </form>
+          <!-- 3. Actions -->
+          <div>
+            <div class="muted" style="font-size: 12px; font-weight: 600; margin-bottom: 6px;">Actions</div>
+            <div class="row-wrap" style="gap: 6px;">
+              <form method="post" action="/superadmin/studios/{{ s.id }}/toggle-active" style="margin: 0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                <button type="submit" class="btn btn-sm {% if s.is_active %}btn-outline{% else %}btn-teal{% endif %}">
+                  {% if s.is_active %}Pause{% else %}Reactivate{% endif %}
+                </button>
+              </form>
+              <form method="post" action="/superadmin/studios/{{ s.id }}/reset-pin" style="margin: 0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                <button type="submit" class="btn btn-sm btn-outline">Reset Owner PIN</button>
+              </form>
+              <button
+                type="button"
+                class="btn btn-sm btn-danger-outline"
+                onclick="toggleEl('delete-box-{{ s.id }}')"
+              >
+                Delete...
+              </button>
+            </div>
+
+            <form
+              method="post"
+              action="/superadmin/studios/{{ s.id }}/delete"
+              id="delete-box-{{ s.id }}"
+              class="row-wrap hidden"
+              style="gap: 6px; margin-top: 10px;"
+            >
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <input name="confirm_text" placeholder="Type '{{ s.studio_name }}' to delete" style="flex: 1; min-width: 180px;" />
+              <button type="submit" class="btn btn-sm btn-danger">Delete Studio</button>
+            </form>
+          </div>
         </div>
       </div>
     {% endfor %}
@@ -119,4 +182,21 @@
       <p class="muted">No studios match your search.</p>
     </div>
   {% endif %}
+
+  <script>
+    function toggleEl(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle("hidden");
+    }
+
+    function onTierChange(selectEl, capInputId) {
+      const capEl = document.getElementById(capInputId);
+      if (!capEl) return;
+      if (selectEl.value === "beta" || selectEl.value === "pro") {
+        capEl.value = "";
+      } else if (selectEl.value === "free" && !capEl.value) {
+        capEl.value = "15";
+      }
+    }
+  </script>
 {% endblock %}

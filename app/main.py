@@ -1739,10 +1739,25 @@ def public_studio_enquire(
 # ---------------------------------------------------------------------------
 
 
+_CATEGORY_LABELS = {
+    "art_classes": "Art & Craft Classes",
+    "music_dance": "Music & Dance",
+    "yoga_fitness": "Yoga & Fitness",
+    "tuition": "Tuition & Coaching",
+    "sports": "Sports Academy",
+    "other": "Other",
+}
+
+
+def _human_category(raw: str) -> str:
+    return _CATEGORY_LABELS.get((raw or "").strip(), (raw or "Other").replace("_", " ").title())
+
+
 @app.get("/superadmin", response_class=HTMLResponse)
 def superadmin_dashboard(
     request: Request,
     q: str = "",
+    filter: str = "",
     _admin: dict = Depends(require_superadmin),
     db: Session = Depends(get_db),
 ):
@@ -1795,14 +1810,23 @@ def superadmin_dashboard(
     }
 
     search = q.strip().lower()
+    active_filter = filter.strip().lower()
     filtered_studios = [
         s
         for s in all_studios
-        if not search
-        or search in s.studio_name.lower()
-        or search in s.slug.lower()
-        or search in s.business_category.lower()
-        or search in s.owner_phone.lower()
+        if (
+            not search
+            or search in s.studio_name.lower()
+            or search in s.slug.lower()
+            or search in s.business_category.lower()
+            or search in _human_category(s.business_category).lower()
+            or search in s.owner_phone.lower()
+        )
+        and (
+            not active_filter
+            or (active_filter == "paused" and not s.is_active)
+            or (active_filter in {"free", "beta", "pro"} and s.plan_tier == active_filter)
+        )
     ]
 
     rows = []
@@ -1810,6 +1834,7 @@ def superadmin_dashboard(
         rows.append(
             {
                 "studio": s,
+                "category_label": _human_category(s.business_category),
                 "batch_count": batch_counts.get(s.id, 0),
                 "student_count": student_counts.get(s.id, 0),
                 "att_30d_count": att_30d_counts.get(s.id, 0),
@@ -1824,6 +1849,7 @@ def superadmin_dashboard(
         {
             "studio": None,
             "q": q,
+            "active_filter": active_filter,
             "total_studios": total_studios,
             "new_7d": new_7d,
             "active_7d": active_7d,
@@ -1852,10 +1878,14 @@ def superadmin_update_plan(
     tier = plan_tier.strip().lower()
     if tier not in {"free", "beta", "pro"}:
         tier = "free"
+    prev_tier = target.plan_tier
+    prev_cap = str(target.max_students) if target.max_students is not None else ""
     target.plan_tier = tier
 
     cleaned_cap = max_students.strip()
-    if cleaned_cap.isdigit() and int(cleaned_cap) > 0:
+    if tier in {"beta", "pro"} and prev_tier == "free" and cleaned_cap in {"", prev_cap}:
+        target.max_students = None
+    elif cleaned_cap.isdigit() and int(cleaned_cap) > 0:
         target.max_students = int(cleaned_cap)
     elif tier == "free":
         target.max_students = 15

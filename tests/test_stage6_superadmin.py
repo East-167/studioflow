@@ -173,10 +173,13 @@ def test_superadmin_privacy_guardrail_and_actions(client_and_session):
     assert sa_login.status_code == 303
     assert sa_login.headers["location"] == "/superadmin"
 
-    # Privacy guardrail: studio & owner phone visible, ZERO student/parent/enquiry PII
+    # Privacy guardrail: studio & owner phone visible, human-readable category, ZERO student/parent/enquiry PII
     sa_page = client.get("/superadmin")
     assert sa_page.status_code == 200
     assert "Canvas Studio" in sa_page.text
+    assert "Art &amp; Craft Classes" in sa_page.text
+    assert "Manage ▾" in sa_page.text
+    assert "Delete..." in sa_page.text
     assert "9811111111" in sa_page.text
     for pii in (
         "Secret Kid",
@@ -191,15 +194,19 @@ def test_superadmin_privacy_guardrail_and_actions(client_and_session):
 
     sa_csrf = _extract_csrf(sa_page.text)
 
-    # Plan switch to Pro (unlimited)
+    # Plan switch from free (15) to Pro even if "15" was left in input -> clears to Unlimited (None)
     client.post(
         f"/superadmin/studios/{studio_id}/plan",
-        data={"csrf_token": sa_csrf, "plan_tier": "pro", "max_students": ""},
+        data={"csrf_token": sa_csrf, "plan_tier": "pro", "max_students": "15"},
     )
     with TestingSession() as db:
         s = db.get(Studio, studio_id)
         assert s.plan_tier == "pro"
         assert s.max_students is None
+
+    # Quick filter pills
+    assert "Canvas Studio" in client.get("/superadmin?filter=pro").text
+    assert "Canvas Studio" not in client.get("/superadmin?filter=free").text
 
     # Save private admin_notes
     client.post(
@@ -209,8 +216,9 @@ def test_superadmin_privacy_guardrail_and_actions(client_and_session):
     with TestingSession() as db:
         assert db.get(Studio, studio_id).admin_notes == "VIP onboarding"
 
-    # Pause studio -> owner login & portal show polite paused message
+    # Pause studio -> owner login & portal show polite paused message, and ?filter=paused finds it
     client.post(f"/superadmin/studios/{studio_id}/toggle-active", data={"csrf_token": sa_csrf})
+    assert "Canvas Studio" in client.get("/superadmin?filter=paused").text
     paused_portal = client.get(f"/p/{portal_token}")
     assert paused_portal.status_code == 403
     assert "temporarily paused" in paused_portal.text
